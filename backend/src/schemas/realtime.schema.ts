@@ -14,7 +14,12 @@ export type ClientMessage = z.infer<typeof clientMessageSchema>;
 export type ServerMessage =
   | { type: 'subscribed'; spaceId: string; version: number; data: null }
   | { type: 'space.updated'; spaceId: string; version: number; data: SpaceView }
-  | { type: 'queue.updated'; spaceId: string; version: number; data: Pick<EventQueue, 'items'> }
+  | {
+      type: 'queue.updated';
+      spaceId: string;
+      version: number;
+      data: Pick<EventQueue, 'nowPlaying' | 'items'>;
+    }
   | { type: 'space.deleted'; spaceId: string; version: number; data: null }
   | { type: 'space.access_revoked'; spaceId: string; version: number; data: null }
   | {
