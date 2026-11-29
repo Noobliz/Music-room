@@ -1,0 +1,55 @@
+meta {
+  name: Owner starts the event and friend sees the track change live
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/spaces/{{voteSpaceId}}/history
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{friendToken}}
+}
+
+script:pre-request {
+  const { listen } = require(`${bru.cwd()}/realtime-scenario/realtime.js`);
+  const baseUrl = bru.interpolate("{{baseUrl}}");
+  const spaceId = bru.getVar("voteSpaceId");
+  const friend = await listen(baseUrl, bru.getVar("friendToken"), spaceId);
+  try {
+    await friend.next();
+    const url = `${baseUrl}/spaces/${spaceId}/playback/next`;
+    const send = (currentProposalId) => bru.sendRequest({
+      method: "POST", url, data: { currentProposalId },
+      headers: { Authorization: `Bearer ${bru.getVar("ownerToken")}` }
+    });
+    const started = await send(null);
+    bru.setVar("startedPlayback", JSON.stringify(started.data));
+    bru.setVar("livePlayback", JSON.stringify(await friend.next()));
+    const ended = await send(bru.getVar("voteProposalId"));
+    bru.setVar("endedPlayback", JSON.stringify(ended.data));
+  } finally {
+    friend.close();
+  }
+}
+
+tests {
+  test("the voted track plays and the friend receives it live", () => {
+    const started = JSON.parse(bru.getVar("startedPlayback"));
+    expect(started.nowPlaying.id).to.equal(bru.getVar("voteProposalId"));
+    expect(started.items).to.have.lengthOf(0);
+    expect(JSON.parse(bru.getVar("livePlayback"))).to.deep.include({
+      type: "queue.updated", version: started.version
+    });
+  });
+
+  test("the played track moves to the history once the queue runs out", () => {
+    expect(JSON.parse(bru.getVar("endedPlayback")).nowPlaying).to.equal(null);
+    expect(res.status).to.equal(200);
+    expect(res.body.total).to.equal(1);
+    expect(res.body.items[0].id).to.equal(bru.getVar("voteProposalId"));
+  });
+}
