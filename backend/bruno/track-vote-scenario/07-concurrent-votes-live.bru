@@ -50,7 +50,7 @@ tests {
     expect(res.body.items[0]).to.include({ id: bru.getVar("voteProposalId"), voteCount: 2, hasVoted: true });
     expect(res.body.items[0].track.id).to.equal(bru.getVar("voteTrackId"));
     expect(JSON.parse(bru.getVar("liveVoteQueue"))).to.deep.equal({
-      type: "queue.updated", spaceId: bru.getVar("voteSpaceId"), version: 4, data: { items: res.body.items }
+      type: "queue.updated", spaceId: bru.getVar("voteSpaceId"), version: 4, data: { nowPlaying: null, items: res.body.items }
     });
   });
 }

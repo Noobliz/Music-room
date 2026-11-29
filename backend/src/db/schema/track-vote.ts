@@ -34,11 +34,28 @@ export const eventTrackProposals = pgTable(
       .references(() => authUsers.id, { onDelete: 'cascade' }),
     status: eventTrackStatus('status').notNull().default('queued'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
   },
   (table) => [
     uniqueIndex('event_track_proposals_active_track_idx')
       .on(table.spaceId, table.trackId)
       .where(sql`${table.status} in ('queued', 'playing')`),
+    uniqueIndex('event_track_proposals_playing_idx')
+      .on(table.spaceId)
+      .where(sql`${table.status} = 'playing'`),
+    index('event_track_proposals_history_idx')
+      .on(table.spaceId, table.endedAt.desc(), table.id.desc())
+      .where(sql`${table.status} = 'played'`),
+    check(
+      'event_track_proposals_playback_times',
+      sql`case ${table.status}
+        when 'queued' then ${table.startedAt} is null and ${table.endedAt} is null
+        when 'playing' then ${table.startedAt} is not null and ${table.endedAt} is null
+        else ${table.startedAt} is not null and ${table.endedAt} is not null
+          and ${table.endedAt} >= ${table.startedAt}
+      end`,
+    ),
     index('event_track_proposals_track_idx').on(table.trackId),
     index('event_track_proposals_proposer_idx').on(table.proposedBy),
     pgPolicy('members can read event track proposals', {

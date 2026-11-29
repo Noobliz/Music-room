@@ -30,6 +30,44 @@ export const selectQueue = (executor: DbExecutor, spaceId: string, userIds: stri
     .orderBy(desc(voteCount), asc(proposals.createdAt), asc(proposals.id));
 };
 
+const playedColumns = {
+  id: proposals.id,
+  track: tracks,
+  proposedBy: proposals.proposedBy,
+  startedAt: proposals.startedAt,
+  endedAt: proposals.endedAt,
+};
+
+export const selectNowPlaying = async (executor: DbExecutor, spaceId: string) => {
+  const [row] = await executor
+    .select(playedColumns)
+    .from(proposals)
+    .innerJoin(tracks, eq(tracks.id, proposals.trackId))
+    .where(and(eq(proposals.spaceId, spaceId), eq(proposals.status, 'playing')));
+  return row;
+};
+
+export const selectHistory = async (
+  executor: DbExecutor,
+  spaceId: string,
+  limit: number,
+  offset: number,
+) => {
+  const played = and(eq(proposals.spaceId, spaceId), eq(proposals.status, 'played'));
+  const [rows, [totalRow]] = await Promise.all([
+    executor
+      .select(playedColumns)
+      .from(proposals)
+      .innerJoin(tracks, eq(tracks.id, proposals.trackId))
+      .where(played)
+      .orderBy(desc(proposals.endedAt), desc(proposals.id))
+      .limit(limit)
+      .offset(offset),
+    executor.select({ total: count() }).from(proposals).where(played),
+  ]);
+  return { rows, total: totalRow?.total ?? 0 };
+};
+
 const incrementVersion = (tx: DbTransaction, spaceId: string) =>
   tx
     .update(spaces)
@@ -59,17 +97,12 @@ export const setQueuedVote = async (
   voted: boolean,
 ) => {
   const [proposal] = await tx
-    .select({ id: proposals.id })
+    .select({ status: proposals.status })
     .from(proposals)
-    .where(
-      and(
-        eq(proposals.id, proposalId),
-        eq(proposals.spaceId, spaceId),
-        eq(proposals.status, 'queued'),
-      ),
-    )
+    .where(and(eq(proposals.id, proposalId), eq(proposals.spaceId, spaceId)))
     .for('share');
   if (!proposal) return 'missing';
+  if (proposal.status !== 'queued') return 'closed';
   const mutation = voted
     ? tx.insert(votes).values({ proposalId, userId }).onConflictDoNothing()
     : tx.delete(votes).where(and(eq(votes.proposalId, proposalId), eq(votes.userId, userId)));
@@ -77,4 +110,35 @@ export const setQueuedVote = async (
   if (changed.length === 0) return 'unchanged';
   await incrementVersion(tx, spaceId);
   return 'changed';
+};
+
+export const findPlayingProposalId = async (tx: DbTransaction, spaceId: string) => {
+  const [row] = await tx
+    .select({ id: proposals.id })
+    .from(proposals)
+    .where(and(eq(proposals.spaceId, spaceId), eq(proposals.status, 'playing')));
+  return row?.id ?? null;
+};
+
+export const advanceQueue = async (
+  tx: DbTransaction,
+  spaceId: string,
+  playingId: string | null,
+) => {
+  const [next] = await selectQueue(tx, spaceId, []).limit(1);
+  if (!playingId && !next) return false;
+  if (playingId) {
+    await tx
+      .update(proposals)
+      .set({ status: 'played', endedAt: sql`now()` })
+      .where(eq(proposals.id, playingId));
+  }
+  if (next) {
+    await tx
+      .update(proposals)
+      .set({ status: 'playing', startedAt: sql`now()` })
+      .where(eq(proposals.id, next.id));
+  }
+  await incrementVersion(tx, spaceId);
+  return true;
 };

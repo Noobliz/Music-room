@@ -26,9 +26,9 @@ export const deleteUserById = (id: string) =>
       .select({ id: proposals.spaceId })
       .from(proposals)
       .where(
-        and(
-          eq(proposals.status, 'queued'),
-          or(eq(proposals.proposedBy, id), inArray(proposals.id, userVotes)),
+        or(
+          and(inArray(proposals.status, ['queued', 'playing']), eq(proposals.proposedBy, id)),
+          and(eq(proposals.status, 'queued'), inArray(proposals.id, userVotes)),
         ),
       );
     const affectedSpaces = await tx

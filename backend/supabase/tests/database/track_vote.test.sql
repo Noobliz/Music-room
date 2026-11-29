@@ -61,7 +61,7 @@ select throws_ok(
   'an active track cannot be proposed twice in one event'
 );
 
-update public.event_track_proposals set status = 'played' where id = 'a1111111-1111-1111-1111-111111111111';
+update public.event_track_proposals set status = 'played', started_at = now(), ended_at = now() where id = 'a1111111-1111-1111-1111-111111111111';
 insert into public.event_track_proposals (id, space_id, track_id, proposed_by) values
   ('a2222222-2222-2222-2222-222222222222', 'e1111111-1111-1111-1111-111111111111', 'f1111111-1111-1111-1111-111111111111', 'd2222222-2222-2222-2222-222222222222');
 select is(
@@ -70,14 +70,14 @@ select is(
   'a played track can be proposed again'
 );
 
-update public.event_track_proposals set status = 'playing' where id = 'a2222222-2222-2222-2222-222222222222';
+update public.event_track_proposals set status = 'playing', started_at = now() where id = 'a2222222-2222-2222-2222-222222222222';
 select throws_ok(
   $$ insert into public.event_track_proposals (space_id, track_id, proposed_by)
      values ('e1111111-1111-1111-1111-111111111111', 'f1111111-1111-1111-1111-111111111111', 'd1111111-1111-1111-1111-111111111111') $$,
   '23505', null,
   'a playing track cannot also be queued'
 );
-update public.event_track_proposals set status = 'queued' where id = 'a2222222-2222-2222-2222-222222222222';
+update public.event_track_proposals set status = 'queued', started_at = null where id = 'a2222222-2222-2222-2222-222222222222';
 
 select throws_ok(
   $$ insert into public.event_track_proposals (space_id, track_id, proposed_by)
