@@ -1,0 +1,21 @@
+meta {
+  name: Owner deletes the scenario playlist
+  type: http
+  seq: 11
+}
+
+delete {
+  url: {{baseUrl}}/spaces/{{playlistSpaceId}}
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{ownerToken}}
+}
+
+tests {
+  test("the playlist and its tracks are deleted", () => {
+    expect(res.status).to.equal(204);
+  });
+}

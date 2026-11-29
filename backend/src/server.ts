@@ -13,6 +13,7 @@ import { errorHandlerPlugin } from './plugins/error-handler.plugin.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { friendRoutes } from './routes/friends.routes.js';
 import { healthRoutes } from './routes/health.routes.js';
+import { playlistRoutes } from './routes/playlist.routes.js';
 import { profileRoutes } from './routes/profiles.routes.js';
 import { realtimeRoutes } from './routes/realtime.routes.js';
 import { spaceRoutes } from './routes/spaces.routes.js';
@@ -36,6 +37,10 @@ export const buildServer = async () => {
       tags: [
         { name: 'system', description: 'Service status' },
         { name: 'track-vote', description: 'Event queues, track proposals and votes' },
+        {
+          name: 'playlist',
+          description: 'Collaborative playlists: ordered tracks edited together',
+        },
         {
           name: 'auth',
           description: 'Email, password and Google authentication, linked login methods',
@@ -87,6 +92,7 @@ export const buildServer = async () => {
   await server.register(trackRoutes, { prefix: '/tracks' });
   await server.register(spaceRoutes, { prefix: '/spaces' });
   await server.register(trackVoteRoutes, { prefix: '/spaces' });
+  await server.register(playlistRoutes, { prefix: '/spaces' });
   await server.register(realtimeRoutes, { prefix: '/realtime' });
 
   return server;

@@ -120,6 +120,20 @@
       "when": 1795714291461,
       "tag": "20261126173131_event_vote_zone_privileges",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795963200887,
+      "tag": "20261129144000_playlist_tracks",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795963204711,
+      "tag": "20261129144004_playlist_tracks_privileges",
+      "breakpoints": true
     }
   ]
 }

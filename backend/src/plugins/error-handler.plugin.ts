@@ -37,7 +37,7 @@ export const errorHandlerPlugin = fp(
 
       if (error instanceof AppError) {
         const body: ErrorResponse = { error: { code: error.code, message: error.message } };
-        return reply.status(error.statusCode).send(body);
+        return reply.status(error.statusCode).send({ ...error.extra, ...body });
       }
 
       if (isFastifyClientError(error)) {
