@@ -5,6 +5,7 @@ import { db, type DbTransaction } from '../db/client.js';
 import {
   eventTrackProposals as proposals,
   eventTrackVotes as votes,
+  playlistTracks,
   spaces,
 } from '../db/schema.js';
 
@@ -31,18 +32,27 @@ export const deleteUserById = (id: string) =>
           or(eq(proposals.proposedBy, id), inArray(proposals.id, userVotes)),
         ),
       );
+    const affectedPlaylists = tx
+      .select({ id: playlistTracks.spaceId })
+      .from(playlistTracks)
+      .where(eq(playlistTracks.addedBy, id));
+    const changed = or(inArray(spaces.id, affectedQueues), inArray(spaces.id, affectedPlaylists));
     const affectedSpaces = await tx
       .select({ id: spaces.id, ownerId: spaces.ownerId, version: spaces.version })
       .from(spaces)
-      .where(or(eq(spaces.ownerId, id), inArray(spaces.id, affectedQueues)))
+      .where(or(eq(spaces.ownerId, id), changed))
       .orderBy(spaces.id)
       .for('update');
     const deletedSpaces = affectedSpaces.filter((space) => space.ownerId === id);
-    const changedQueues = await tx
+    const changedSpaces = await tx
       .update(spaces)
       .set({ version: sql`${spaces.version} + 1` })
-      .where(and(ne(spaces.ownerId, id), inArray(spaces.id, affectedQueues)))
-      .returning({ id: spaces.id });
+      .where(and(ne(spaces.ownerId, id), changed))
+      .returning({ id: spaces.id, kind: spaces.kind });
     await tx.delete(authUsers).where(eq(authUsers.id, id));
-    return { changedQueues, deletedSpaces };
+    return {
+      changedQueues: changedSpaces.filter(({ kind }) => kind === 'event'),
+      changedPlaylists: changedSpaces.filter(({ kind }) => kind === 'playlist'),
+      deletedSpaces,
+    };
   });
