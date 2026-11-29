@@ -1,0 +1,45 @@
+meta {
+  name: Friend and owner add three tracks
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/spaces/{{playlistSpaceId}}/playlist
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{friendToken}}
+}
+
+script:pre-request {
+  const baseUrl = bru.interpolate("{{baseUrl}}");
+  const url = `${baseUrl}/spaces/${bru.getVar("playlistSpaceId")}/playlist/tracks`;
+  const ids = JSON.parse(bru.getVar("playlistTrackIds"));
+  let version = 1;
+  for (const [index, trackId] of ids.entries()) {
+    const token = bru.getVar(index === 1 ? "ownerToken" : "friendToken");
+    const added = await bru.sendRequest({
+      method: "POST", url, data: { trackId, version },
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    version = added.data.version;
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("playlistEntryIds", JSON.stringify(res.body.items.map((item) => item.id)));
+    bru.setVar("playlistVersion", res.body.version);
+  }
+}
+
+tests {
+  test("the three tracks are in the order they were added", () => {
+    expect(res.status).to.equal(200);
+    expect(res.body.version).to.equal(4);
+    expect(res.body.items.map((item) => item.track.id)).to.deep.equal(JSON.parse(bru.getVar("playlistTrackIds")));
+  });
+}

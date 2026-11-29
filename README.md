@@ -128,6 +128,16 @@ The runner creates an event whose votes are limited to a 200 m zone and to a tim
 bru run vote-zone-scenario --env local
 ```
 
+### Run the Playlist Editor scenario in Bruno
+
+Right-click **playlist-scenario** and run the entire folder in order, with the `local` environment and **Developer Mode** enabled for the WebSocket. It needs three catalog tracks.
+
+The runner creates a public playlist and adds three tracks from both seeded accounts. Both users then move different tracks at the same time. The runner checks that both moves are applied and that the friend receives the final order on the WebSocket. It also checks that a move based on an outdated version is refused with the current playlist, that removing a track closes the gap, and that editing is refused once the playlist is restricted to invitees. The last request deletes the playlist.
+
+```bash
+bru run playlist-scenario --env local --sandbox developer
+```
+
 ## CI
 
 The GitHub Actions CI checks ESLint with zero warnings and Prettier on non-draft pull requests. It exits successfully right away when no `backend/` files changed. Declarative branch protection lives in `.github/settings.yml` and requires the `backend-quality` check before merge through the Probot Settings app.

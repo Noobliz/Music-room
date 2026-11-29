@@ -1,0 +1,29 @@
+meta {
+  name: Friend can no longer edit
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/spaces/{{playlistSpaceId}}/playlist/tracks/{{removedEntryId}}/move
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{friendToken}}
+}
+
+body:json {
+  {
+    "afterId": null,
+    "version": 8
+  }
+}
+
+tests {
+  test("the uninvited editor is refused", () => {
+    expect(res.status).to.equal(403);
+    expect(res.body.error.code).to.equal("SPACE_ACTION_FORBIDDEN");
+  });
+}
