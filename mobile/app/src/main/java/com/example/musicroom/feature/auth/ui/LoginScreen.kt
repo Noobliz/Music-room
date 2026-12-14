@@ -36,6 +36,8 @@ fun LoginScreen(
     onGoToSignupClick: () -> Unit,
     onGoToForgotPasswordClick: () -> Unit,
     onGoogleClick: () -> Unit,
+    serverUrl: String,
+    onServerClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var email: String by remember { mutableStateOf("") }
@@ -110,6 +112,10 @@ fun LoginScreen(
         }
         TextButton(onClick = onGoToSignupClick) {
             Text("Pas de compte ? S'inscrire")
+        }
+        // Adresse du back-end : modifiable seulement ici, avant d'avoir une session liee a un serveur
+        TextButton(onClick = onServerClick) {
+            Text("Serveur : $serverUrl")
         }
     }
 }

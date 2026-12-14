@@ -67,6 +67,8 @@ import com.example.musicroom.feature.profile.ui.EditProfileViewModel
 import com.example.musicroom.feature.profile.ui.ProfileScreen
 import com.example.musicroom.feature.profile.ui.ProfileState
 import com.example.musicroom.feature.profile.ui.ProfileViewModel
+import com.example.musicroom.feature.settings.ui.ServerAddressDialog
+import com.example.musicroom.feature.settings.ui.ServerSettingsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -94,6 +96,8 @@ class MainActivity : ComponentActivity() {
     private val userProfileViewModel: UserProfileViewModel by viewModels { UserProfileViewModel.Factory }
 
     private val friendsViewModel: FriendsViewModel by viewModels { FriendsViewModel.Factory }
+
+    private val serverSettingsViewModel: ServerSettingsViewModel by viewModels { ServerSettingsViewModel.Factory }
     private val googleCredentialProvider: GoogleCredentialProvider = GoogleCredentialProvider()
     private val healthViewModel: HealthViewModel by viewModels()
 
@@ -132,6 +136,7 @@ class MainActivity : ComponentActivity() {
             var selectedRelationship: Relationship? by rememberSaveable { mutableStateOf(null) }
             var selectedRequestId: String? by rememberSaveable { mutableStateOf(null) }
             var showFriends: Boolean by rememberSaveable { mutableStateOf(false) }
+            var showServerDialog: Boolean by rememberSaveable { mutableStateOf(false) }
 
             fun openUserProfile(userId: String, relationship: Relationship, requestId: String?) {
                 selectedUserId = userId
@@ -471,8 +476,28 @@ class MainActivity : ComponentActivity() {
                                             loginViewModel.signInWithGoogle(result)
                                         }
                                     },
+                                    serverUrl = serverSettingsViewModel.currentUrl,
+                                    onServerClick = { showServerDialog = true },
                                     modifier = Modifier.padding(innerPadding),
                                 )
+                                if (showServerDialog) {
+                                    ServerAddressDialog(
+                                        currentUrl = serverSettingsViewModel.currentUrl,
+                                        isInvalid = serverSettingsViewModel.isInvalid,
+                                        // La fenêtre ne se ferme que si l'adresse est valide et enregistrée
+                                        onSave = { input: String ->
+                                            if (serverSettingsViewModel.save(input)) showServerDialog = false
+                                        },
+                                        onReset = {
+                                            serverSettingsViewModel.reset()
+                                            showServerDialog = false
+                                        },
+                                        onDismiss = {
+                                            serverSettingsViewModel.clearError()
+                                            showServerDialog = false
+                                        },
+                                    )
+                                }
                             }
 //                        HealthScreen(
 //                            state = healthViewModel.state,
