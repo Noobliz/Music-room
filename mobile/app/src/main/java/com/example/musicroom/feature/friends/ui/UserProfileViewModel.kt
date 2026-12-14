@@ -10,10 +10,12 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.musicroom.MusicRoomApp
+import com.example.musicroom.feature.auth.data.AuthError
 import com.example.musicroom.feature.auth.data.AuthResult
 import com.example.musicroom.feature.friends.data.FriendRequest
 import com.example.musicroom.feature.friends.data.FriendsRepository
 import com.example.musicroom.feature.friends.data.Relationship
+import com.example.musicroom.feature.friends.data.UserSearchResult
 import com.example.musicroom.feature.profile.data.ProfileRepository
 import com.example.musicroom.feature.profile.data.ProfileView
 import kotlinx.coroutines.launch
@@ -59,7 +61,17 @@ class UserProfileViewModel(
     }
 
     private fun currentRequestId(): String? = (state as? UserProfileState.Loaded)?.requestId
-
+    private fun isStaleRelationship(error: AuthError): Boolean = (error == AuthError.FriendRequestExists
+            || error == AuthError.AlreadyFriends
+            || error == AuthError.FriendRequestNotFound
+            || error == AuthError.FriendNotFound)
+    private suspend fun fetchSearchResult(profile: ProfileView): UserSearchResult? {
+        val res: AuthResult<List<UserSearchResult>> = friendsRepository.searchUsers(profile.username)
+        return when(res) {
+            is AuthResult.Success -> res.data.firstOrNull {it.id == profile.id}
+            is AuthResult.Failure -> null
+        }
+    }
     /**
      * Lance une action d'amitié puis recharge le profil : le serveur décide de ce qui est visible
      * (accepter fait apparaître bio/genres, retirer les masque).
@@ -76,7 +88,19 @@ class UserProfileViewModel(
         viewModelScope.launch {
             when (val res: AuthResult<T> = call(current)) {
                 is AuthResult.Failure -> {
-                    state = current.copy(isBusy = false, actionError = res.error)
+                    val fresh: UserSearchResult? =
+                        if (isStaleRelationship(res.error)) fetchSearchResult(current.profile) else null
+                    state = if (fresh != null) {
+                        current.copy(
+                            relationship = fresh.relationship,
+                            requestId = fresh.requestId,
+                            isBusy = false,
+                            actionError = res.error
+                        )
+                    } else {
+                        current.copy(isBusy = false, actionError = res.error)
+                    }
+
                 }
 
                 is AuthResult.Success -> {
