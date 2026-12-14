@@ -253,7 +253,7 @@ describe('realtime', () => {
           type: 'queue.updated',
           spaceId: space.id,
           version: queue.version,
-          data: { items: queue.items },
+          data: { nowPlaying: queue.nowPlaying, items: queue.items },
         });
         expect(queue).toMatchObject({
           version: 4,
@@ -277,6 +277,20 @@ describe('realtime', () => {
         204,
       );
       expect((await server.inject({ url: url + '/queue', headers })).json().version).toBe(5);
+      const started = await server.inject({
+        method: 'POST',
+        url: url + '/playback/next',
+        headers,
+        payload: { currentProposalId: null },
+      });
+      expect(started.statusCode).toBe(200);
+      for (const client of [owner, guest]) {
+        expect(await client.next()).toMatchObject({
+          type: 'queue.updated',
+          version: 6,
+          data: { nowPlaying: { id: first }, items: [{ id: second }] },
+        });
+      }
     } finally {
       ranking.mockRestore();
       owner.socket.terminate();
@@ -422,7 +436,7 @@ describe('realtime', () => {
         type: 'queue.updated',
         spaceId: space.id,
         version: 5,
-        data: { items: queue.items },
+        data: { nowPlaying: queue.nowPlaying, items: queue.items },
       });
     } finally {
       owner.socket.terminate();

@@ -713,6 +713,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -733,10 +745,54 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"event_track_proposals\".\"status\" in ('queued', 'playing')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_track_proposals_playing_idx": {
+          "name": "event_track_proposals_playing_idx",
+          "columns": [
+            {
+              "expression": "space_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"event_track_proposals\".\"status\" = 'playing'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "event_track_proposals_history_idx": {
+          "name": "event_track_proposals_history_idx",
+          "columns": [
+            {
+              "expression": "space_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ended_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"event_track_proposals\".\"status\" = 'played'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "event_track_proposals_track_idx": {
           "name": "event_track_proposals_track_idx",
@@ -749,9 +805,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "event_track_proposals_proposer_idx": {
           "name": "event_track_proposals_proposer_idx",
@@ -764,51 +820,51 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "event_track_proposals_space_id_spaces_id_fk": {
           "name": "event_track_proposals_space_id_spaces_id_fk",
           "tableFrom": "event_track_proposals",
+          "tableTo": "spaces",
           "columnsFrom": [
             "space_id"
           ],
-          "tableTo": "spaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "event_track_proposals_track_id_tracks_id_fk": {
           "name": "event_track_proposals_track_id_tracks_id_fk",
           "tableFrom": "event_track_proposals",
+          "tableTo": "tracks",
           "columnsFrom": [
             "track_id"
           ],
-          "tableTo": "tracks",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "event_track_proposals_proposed_by_users_id_fk": {
           "name": "event_track_proposals_proposed_by_users_id_fk",
           "tableFrom": "event_track_proposals",
+          "tableTo": "users",
+          "schemaTo": "auth",
           "columnsFrom": [
             "proposed_by"
           ],
-          "tableTo": "users",
-          "schemaTo": "auth",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -824,7 +880,12 @@
           "using": "public.is_space_member(\"event_track_proposals\".\"space_id\", (select auth.uid()))"
         }
       },
-      "checkConstraints": {},
+      "checkConstraints": {
+        "event_track_proposals_playback_times": {
+          "name": "event_track_proposals_playback_times",
+          "value": "case \"event_track_proposals\".\"status\"\n        when 'queued' then \"event_track_proposals\".\"started_at\" is null and \"event_track_proposals\".\"ended_at\" is null\n        when 'playing' then \"event_track_proposals\".\"started_at\" is not null and \"event_track_proposals\".\"ended_at\" is null\n        else \"event_track_proposals\".\"started_at\" is not null and \"event_track_proposals\".\"ended_at\" is not null\n          and \"event_track_proposals\".\"ended_at\" >= \"event_track_proposals\".\"started_at\"\n      end"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.event_track_votes": {

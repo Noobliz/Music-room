@@ -1,10 +1,18 @@
 import { type FastifyBaseLogger } from 'fastify';
 import { db, type DbTransaction } from '../db/client.js';
 import { AppError } from '../errors/app-error.js';
-import { selectQueue, insertProposal, setQueuedVote } from '../models/track-vote.model.js';
+import {
+  advanceQueue,
+  findPlayingProposalId,
+  insertProposal,
+  selectHistory,
+  selectNowPlaying,
+  selectQueue,
+  setQueuedVote,
+} from '../models/track-vote.model.js';
 import { findSpaceMembers } from '../models/space.model.js';
 import { lockUserForQueueWrite } from '../models/user.model.js';
-import { type EventQueue } from '../schemas/track-vote.schema.js';
+import { type EventHistory, type EventQueue } from '../schemas/track-vote.schema.js';
 import { isSubscribed, subscribersOf } from './realtime.service.js';
 import { type Position } from '../schemas/vote-zone.schema.js';
 import {
@@ -12,6 +20,7 @@ import {
   requirePresence,
   requireViewableSpace,
   requireLockedSpace,
+  requireOwnerRole,
   resolveAccess,
   type AccessibleSpace,
 } from './space-access.service.js';
@@ -24,23 +33,60 @@ const requireEvent = (space: AccessibleSpace) => {
 
 const snapshot = { isolationLevel: 'repeatable read', accessMode: 'read only' } as const;
 
+type PlayedRow = NonNullable<Awaited<ReturnType<typeof selectNowPlaying>>>;
+
+const toNowPlaying = ({ id, track, proposedBy, startedAt }: PlayedRow) => ({
+  id,
+  track: toTrackView(track),
+  proposedBy,
+  startedAt: startedAt!.toISOString(),
+});
+
+const toPlayedView = (row: PlayedRow) => ({
+  ...toNowPlaying(row),
+  endedAt: row.endedAt!.toISOString(),
+});
+
 const loadQueue = async (tx: DbTransaction, spaceId: string, userIds: string[]) => {
-  const rows = await selectQueue(tx, spaceId, userIds);
-  return rows.map(({ track, createdAt, voterIds, ...proposal }) => ({
-    item: { ...proposal, track: toTrackView(track), createdAt: createdAt.toISOString() },
-    voters: new Set(voterIds),
-  }));
+  const [playing, rows] = await Promise.all([
+    selectNowPlaying(tx, spaceId),
+    selectQueue(tx, spaceId, userIds),
+  ]);
+  return {
+    nowPlaying: playing ? toNowPlaying(playing) : null,
+    rows: rows.map(({ track, createdAt, voterIds, ...proposal }) => ({
+      item: { ...proposal, track: toTrackView(track), createdAt: createdAt.toISOString() },
+      voters: new Set(voterIds),
+    })),
+  };
 };
 
-const itemsForUser = (rows: Awaited<ReturnType<typeof loadQueue>>, userId: string) =>
-  rows.map(({ item, voters }) => ({ ...item, hasVoted: voters.has(userId) }));
+const queueForUser = (
+  { nowPlaying, rows }: Awaited<ReturnType<typeof loadQueue>>,
+  userId: string,
+) => ({
+  nowPlaying,
+  items: rows.map(({ item, voters }) => ({ ...item, hasVoted: voters.has(userId) })),
+});
 
 export const listQueue = (auth: AuthContext, spaceId: string): Promise<EventQueue> =>
   db.transaction(async (tx) => {
     const space = await requireViewableSpace(auth, spaceId, tx);
     requireEvent(space);
-    const rows = await loadQueue(tx, spaceId, [auth.userId]);
-    return { version: space.version, items: itemsForUser(rows, auth.userId) };
+    const queue = await loadQueue(tx, spaceId, [auth.userId]);
+    return { version: space.version, ...queueForUser(queue, auth.userId) };
+  }, snapshot);
+
+export const listHistory = (
+  auth: AuthContext,
+  spaceId: string,
+  limit: number,
+  offset: number,
+): Promise<EventHistory> =>
+  db.transaction(async (tx) => {
+    requireEvent(await requireViewableSpace(auth, spaceId, tx));
+    const { rows, total } = await selectHistory(tx, spaceId, limit, offset);
+    return { items: rows.map(toPlayedView), total, limit, offset };
   }, snapshot);
 
 const broadcastQueue = async (log: FastifyBaseLogger, spaceId: string) => {
@@ -57,8 +103,8 @@ const broadcastQueue = async (log: FastifyBaseLogger, spaceId: string) => {
       );
     if (recipients.length === 0) return;
     const userIds = [...new Set(recipients.map(({ auth }) => auth.userId))];
-    const rows = await loadQueue(tx, spaceId, userIds);
-    return { recipients, rows, version: members.space.version };
+    const queue = await loadQueue(tx, spaceId, userIds);
+    return { recipients, queue, version: members.space.version };
   }, snapshot);
   if (!update) return;
   for (const connection of update.recipients) {
@@ -68,7 +114,7 @@ const broadcastQueue = async (log: FastifyBaseLogger, spaceId: string) => {
         type: 'queue.updated',
         spaceId,
         version: update.version,
-        data: { items: itemsForUser(update.rows, connection.auth.userId) },
+        data: queueForUser(update.queue, connection.auth.userId),
       });
     } catch (error) {
       log.error({ err: error, spaceId }, 'Could not send queue to subscriber');
@@ -141,5 +187,34 @@ export const setVote = async (
   if (result === 'missing') {
     throw new AppError(404, 'PROPOSAL_NOT_FOUND', 'No queued proposal with this id in the event');
   }
+  if (result === 'closed') {
+    throw new AppError(409, 'PROPOSAL_NOT_QUEUED', 'Voting is closed once a track is playing');
+  }
   if (result === 'changed') publishQueue(log, spaceId);
+};
+
+export const advancePlayback = async (
+  log: FastifyBaseLogger,
+  auth: AuthContext,
+  spaceId: string,
+  currentProposalId: string | null,
+): Promise<EventQueue> => {
+  await db.transaction(async (tx) => {
+    const space = await requireLockedSpace(tx, auth, spaceId, 'no key update');
+    requireEvent(space);
+    requireOwnerRole(space);
+    const playingId = await findPlayingProposalId(tx, spaceId);
+    if (playingId !== currentProposalId) {
+      throw new AppError(
+        409,
+        'PLAYBACK_CONFLICT',
+        'The current track has already changed, reload the queue',
+      );
+    }
+    if (!(await advanceQueue(tx, spaceId, playingId))) {
+      throw new AppError(409, 'QUEUE_EMPTY', 'No track is queued');
+    }
+  });
+  publishQueue(log, spaceId);
+  return listQueue(auth, spaceId);
 };

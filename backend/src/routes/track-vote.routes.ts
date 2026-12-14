@@ -6,6 +6,9 @@ import { AppError } from '../errors/app-error.js';
 import { errorResponseSchema } from '../schemas/error.schema.js';
 import { spaceIdParamsSchema, type SpaceIdParams } from '../schemas/space.schema.js';
 import {
+  advanceBody,
+  historyQuery,
+  historySchema,
   proposalCreated,
   proposalParams,
   proposeTrackBody,
@@ -15,6 +18,7 @@ import {
 
 const PROPOSALS_PER_MINUTE = 10;
 const VOTES_PER_MINUTE = 60;
+const PLAYBACK_CHANGES_PER_MINUTE = 30;
 const secured = { tags: ['track-vote'], security: [{ bearerAuth: [] }] };
 const readErrors = {
   400: errorResponseSchema.describe('VALIDATION_ERROR'),
@@ -51,17 +55,56 @@ export const trackVoteRoutes: FastifyPluginAsyncZod = async (server) => {
   }>({
     max: VOTES_PER_MINUTE,
   });
+  const limitPlayback = server.rateLimit<{
+    Params: SpaceIdParams;
+    Body: z.infer<typeof advanceBody>;
+  }>({ max: PLAYBACK_CHANGES_PER_MINUTE });
   server.get(
     '/:id/queue',
     {
       schema: {
         ...secured,
-        summary: 'List queued tracks by votes, then oldest proposal and id',
+        summary: 'Read the track playing now and the queue, by votes, then oldest proposal and id',
+        description: 'nowPlaying is null before the event starts and once the queue runs out.',
         params: spaceIdParamsSchema,
         response: { ...readErrors, 200: queueSchema },
       },
     },
     controller.listQueue,
+  );
+  server.get(
+    '/:id/history',
+    {
+      schema: {
+        ...secured,
+        summary: 'List the tracks already played, most recent first',
+        params: spaceIdParamsSchema,
+        querystring: historyQuery,
+        response: { ...readErrors, 200: historySchema },
+      },
+    },
+    controller.listHistory,
+  );
+  server.post(
+    '/:id/playback/next',
+    {
+      preHandler: limitPlayback,
+      schema: {
+        ...secured,
+        summary: 'Start the event or move to the next track',
+        description: `Owner only, when they skip a track or when their device reaches the end of it. The playing track becomes played and the best voted queued track starts playing, in one transaction. Votes on a playing or played track are refused. Subscribers receive queue.updated. Up to ${PLAYBACK_CHANGES_PER_MINUTE} requests per minute per user.`,
+        params: spaceIdParamsSchema,
+        body: advanceBody,
+        response: {
+          ...readErrors,
+          200: queueSchema,
+          403: errorResponseSchema.describe('NOT_SPACE_OWNER'),
+          409: errorResponseSchema.describe('PLAYBACK_CONFLICT or QUEUE_EMPTY'),
+          429: errorResponseSchema.describe('RATE_LIMITED'),
+        },
+      },
+    },
+    controller.advancePlayback,
   );
   server.post(
     '/:id/proposals',
@@ -92,6 +135,7 @@ export const trackVoteRoutes: FastifyPluginAsyncZod = async (server) => {
       ...writeErrors,
       204: z.null(),
       404: errorResponseSchema.describe('SPACE_NOT_FOUND or PROPOSAL_NOT_FOUND'),
+      409: errorResponseSchema.describe('PROPOSAL_NOT_QUEUED'),
     },
   };
   server.put(
