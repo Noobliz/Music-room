@@ -165,6 +165,52 @@ describe('Track Vote REST API', () => {
     expect(await queue()).toMatchObject([{ id, voteCount: 0, hasVoted: false }]);
   });
 
+  it('lets only the owner advance the queue once per concurrent request and closes votes', async () => {
+    const owner = await createParticipant();
+    const guest = await createParticipant();
+    const created = await server.inject({
+      method: 'POST',
+      url: '/spaces',
+      headers: owner,
+      payload: { kind: 'event', name: 'Playback' },
+    });
+    const url = `/spaces/${created.json().id}`;
+    const propose = async (id: string) =>
+      (
+        await server.inject({
+          method: 'POST',
+          url: url + '/proposals',
+          headers: guest,
+          payload: { trackId: id },
+        })
+      ).json().id;
+    const first = await propose(trackId);
+    const second = await propose(secondTrackId);
+    const voteUrl = (id: string) => `${url}/proposals/${id}/vote`;
+    await server.inject({ method: 'PUT', url: voteUrl(second), headers: guest });
+    const next = (currentProposalId: string | null, headers = owner) =>
+      server.inject({
+        method: 'POST',
+        url: url + '/playback/next',
+        headers,
+        payload: { currentProposalId },
+      });
+    expect((await next(null, guest)).json().error.code).toBe('NOT_SPACE_OWNER');
+    const started = await next(null);
+    expect(started.statusCode).toBe(200);
+    expect(started.json()).toMatchObject({ nowPlaying: { id: second }, items: [{ id: first }] });
+    const vote = await server.inject({ method: 'PUT', url: voteUrl(second), headers: guest });
+    expect(vote.json().error.code).toBe('PROPOSAL_NOT_QUEUED');
+    const concurrent = await Promise.all([next(second), next(second)]);
+    expect(concurrent.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    const queue = await server.inject({ url: url + '/queue', headers: guest });
+    expect(queue.json()).toMatchObject({ nowPlaying: { id: first }, items: [] });
+    expect((await next(first)).json()).toMatchObject({ nowPlaying: null, items: [] });
+    expect((await next(null)).json().error.code).toBe('QUEUE_EMPTY');
+    const history = await server.inject({ url: url + '/history', headers: guest });
+    expect(history.json()).toMatchObject({ total: 2, items: [{ id: first }, { id: second }] });
+  });
+
   it('limits votes to the place and the time slot of the event, in its time zone', async () => {
     const owner = await createParticipant();
     const guest = await createParticipant();

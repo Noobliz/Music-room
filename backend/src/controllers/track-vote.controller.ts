@@ -2,6 +2,8 @@ import { type FastifyRequest, type FastifyReply } from 'fastify';
 import { type z } from 'zod';
 import { type SpaceIdParams } from '../schemas/space.schema.js';
 import {
+  type advanceBody,
+  type historyQuery,
   type proposalParams,
   type proposeTrackBody,
   type voteBody,
@@ -10,6 +12,21 @@ import * as trackVote from '../services/track-vote.service.js';
 
 export const listQueue = (request: FastifyRequest<{ Params: SpaceIdParams }>) =>
   trackVote.listQueue(request.auth, request.params.id);
+
+export const listHistory = (
+  request: FastifyRequest<{ Params: SpaceIdParams; Querystring: z.infer<typeof historyQuery> }>,
+) =>
+  trackVote.listHistory(request.auth, request.params.id, request.query.limit, request.query.offset);
+
+export const advancePlayback = (
+  request: FastifyRequest<{ Params: SpaceIdParams; Body: z.infer<typeof advanceBody> }>,
+) =>
+  trackVote.advancePlayback(
+    request.log,
+    request.auth,
+    request.params.id,
+    request.body.currentProposalId,
+  );
 
 export const proposeTrack = async (
   request: FastifyRequest<{ Params: SpaceIdParams; Body: z.infer<typeof proposeTrackBody> }>,
