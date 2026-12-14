@@ -75,7 +75,6 @@ class UserProfileViewModel(
     /**
      * Lance une action d'amitié puis recharge le profil : le serveur décide de ce qui est visible
      * (accepter fait apparaître bio/genres, retirer les masque).
-     * La nouvelle relation est déduite de l'action réussie, car GET /profiles/:id ne la renvoie pas.
      */
     private fun <T> runAction(
         newRelationship: Relationship,

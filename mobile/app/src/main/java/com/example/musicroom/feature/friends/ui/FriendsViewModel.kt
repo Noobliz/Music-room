@@ -31,7 +31,6 @@ class FriendsViewModel(
         state = state.copy(
             friends = LoadState.Loading,
             requests = LoadState.Loading,
-            busyIds = emptySet(),
             actionError = null,
         )
         viewModelScope.launch {
@@ -55,7 +54,8 @@ class FriendsViewModel(
             // Mise a jour locale avec la rep du serveur : pas besoin de tout recharger
             state = state.copy(
                 requests = state.requests.map { r -> r.copy(received = r.received.filter { it.id != requestId }) },
-                friends = state.friends.map { list -> listOf(friend) + list },
+                // retire l'ami si deja present de la liste pour eviter qu'il apparaisse 2x
+                friends = state.friends.map { list -> listOf(friend) + list.filter { it.user.id != friend.user.id } },
             )
         }
     }
