@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { type FastifyBaseLogger } from 'fastify';
 import { closeSpace } from './realtime.service.js';
+import { publishPlaylist } from './playlist.service.js';
 import { publishQueue } from './track-vote.service.js';
 import { isUniqueViolation } from '../db/errors.js';
 import { type Profile } from '../db/schema.js';
@@ -184,8 +185,9 @@ export const removeAvatar = async (auth: AuthContext): Promise<void> => {
 
 export const deleteAccount = async (log: FastifyBaseLogger, auth: AuthContext): Promise<void> => {
   await removeAvatarFiles(auth);
-  const { changedQueues, deletedSpaces } = await deleteUserById(auth.userId);
+  const { changedQueues, changedPlaylists, deletedSpaces } = await deleteUserById(auth.userId);
   for (const { id } of changedQueues) publishQueue(log, id);
+  for (const { id } of changedPlaylists) publishPlaylist(log, id);
   for (const { id, version } of deletedSpaces) {
     closeSpace(id, { type: 'space.deleted', spaceId: id, version: version + 1, data: null });
   }

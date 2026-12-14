@@ -1,0 +1,54 @@
+meta {
+  name: Both users move different tracks at once and friend sees it live
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/spaces/{{playlistSpaceId}}/playlist
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{friendToken}}
+}
+
+script:pre-request {
+  const { listen } = require(`${bru.cwd()}/realtime-scenario/realtime.js`);
+  const baseUrl = bru.interpolate("{{baseUrl}}");
+  const spaceId = bru.getVar("playlistSpaceId");
+  const [, second, third] = JSON.parse(bru.getVar("playlistEntryIds"));
+  const version = Number(bru.getVar("playlistVersion"));
+  const friend = await listen(baseUrl, bru.getVar("friendToken"), spaceId);
+  try {
+    await friend.next();
+    const move = (token, entryId, afterId) => bru.sendRequest({
+      method: "POST", url: `${baseUrl}/spaces/${spaceId}/playlist/tracks/${entryId}/move`,
+      data: { afterId, version }, headers: { Authorization: `Bearer ${bru.getVar(token)}` }
+    });
+    const responses = await Promise.all([move("ownerToken", second, third), move("friendToken", third, null)]);
+    bru.setVar("moveStatuses", JSON.stringify(responses.map((r) => r.status)));
+    let update = await friend.next();
+    if (update.version === version + 1) update = await friend.next();
+    bru.setVar("livePlaylist", JSON.stringify(update));
+  } finally {
+    friend.close();
+  }
+}
+
+tests {
+  test("both moves are applied", () => {
+    expect(JSON.parse(bru.getVar("moveStatuses"))).to.deep.equal([200, 200]);
+    const entryIds = JSON.parse(bru.getVar("playlistEntryIds"));
+    expect(res.body.version).to.equal(6);
+    expect(res.body.items[0].id).to.equal(entryIds[2]);
+    expect(res.body.items.map((item) => item.id)).to.have.members(entryIds);
+  });
+
+  test("the friend receives the final playlist on the WebSocket", () => {
+    expect(JSON.parse(bru.getVar("livePlaylist"))).to.deep.equal({
+      type: "playlist.updated", spaceId: bru.getVar("playlistSpaceId"), version: 6, data: { items: res.body.items }
+    });
+  });
+}

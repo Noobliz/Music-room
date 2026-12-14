@@ -1,0 +1,28 @@
+meta {
+  name: Friend removes a track
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{baseUrl}}/spaces/{{playlistSpaceId}}/playlist/tracks/{{removedEntryId}}?version=6
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{friendToken}}
+}
+
+script:pre-request {
+  bru.setVar("removedEntryId", JSON.parse(bru.getVar("playlistEntryIds"))[1]);
+}
+
+tests {
+  test("the track is removed and the order closes the gap", () => {
+    const [first, , third] = JSON.parse(bru.getVar("playlistEntryIds"));
+    expect(res.status).to.equal(200);
+    expect(res.body.version).to.equal(7);
+    expect(res.body.items.map((item) => item.id)).to.have.members([first, third]);
+  });
+}

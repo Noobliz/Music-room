@@ -1,0 +1,35 @@
+meta {
+  name: Owner moves a track already moved by the friend
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/spaces/{{playlistSpaceId}}/playlist/tracks/{{staleEntryId}}/move
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{ownerToken}}
+}
+
+body:json {
+  {
+    "afterId": null,
+    "version": {{playlistVersion}}
+  }
+}
+
+script:pre-request {
+  bru.setVar("staleEntryId", JSON.parse(bru.getVar("playlistEntryIds"))[2]);
+}
+
+tests {
+  test("the stale move is refused with the current playlist", () => {
+    expect(res.status).to.equal(409);
+    expect(res.body.error.code).to.equal("PLAYLIST_CONFLICT");
+    expect(res.body.playlist.version).to.equal(6);
+    expect(res.body.playlist.items).to.have.lengthOf(3);
+  });
+}

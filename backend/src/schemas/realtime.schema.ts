@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { type ErrorCode } from '../errors/error-codes.js';
 import { spaceIdSchema, type SpaceView } from './space.schema.js';
+import { type Playlist } from './playlist.schema.js';
 import { type EventQueue } from './track-vote.schema.js';
 
 export const clientMessageSchema = z.discriminatedUnion('type', [
@@ -19,6 +20,12 @@ export type ServerMessage =
       spaceId: string;
       version: number;
       data: Pick<EventQueue, 'nowPlaying' | 'items'>;
+    }
+  | {
+      type: 'playlist.updated';
+      spaceId: string;
+      version: number;
+      data: Pick<Playlist, 'items'>;
     }
   | { type: 'space.deleted'; spaceId: string; version: number; data: null }
   | { type: 'space.access_revoked'; spaceId: string; version: number; data: null }

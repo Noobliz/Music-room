@@ -1,7 +1,9 @@
-import { db } from '../db/client.js';
+import { type FastifyBaseLogger } from 'fastify';
+import { db, type DbTransaction } from '../db/client.js';
 import { isSessionActive } from '../models/session.model.js';
+import { findSpaceMembers } from '../models/space.model.js';
 import { type ServerMessage } from '../schemas/realtime.schema.js';
-import { requireLockedSpace, type SpaceAccess } from './space-access.service.js';
+import { requireLockedSpace, resolveAccess, type SpaceAccess } from './space-access.service.js';
 import { type AuthContext } from './token.service.js';
 
 export const UNAUTHORIZED_CLOSE_CODE = 4401;
@@ -79,4 +81,47 @@ export const ensureSessionActive = async (connection: RealtimeConnection): Promi
   } else if (!(await isSessionActive(sessionId, userId))) {
     connection.close(UNAUTHORIZED_CLOSE_CODE, 'TOKEN_INVALID');
   }
+};
+
+const broadcastToViewers = async (
+  log: FastifyBaseLogger,
+  spaceId: string,
+  build: (tx: DbTransaction, version: number) => Promise<ServerMessage>,
+) => {
+  const subscribers = subscribersOf(spaceId);
+  if (subscribers.length === 0) return;
+  const update = await db.transaction(
+    async (tx) => {
+      const members = await findSpaceMembers(spaceId, tx);
+      if (!members) return;
+      const recipients = subscribers
+        .map(([connection]) => connection)
+        .filter(
+          ({ auth }) =>
+            resolveAccess(members.space, auth.userId, members.inviteeIds.has(auth.userId)).canView,
+        );
+      if (recipients.length === 0) return;
+      return { recipients, message: await build(tx, members.space.version) };
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
+  );
+  if (!update) return;
+  for (const connection of update.recipients) {
+    if (!isSubscribed(connection, spaceId)) continue;
+    try {
+      connection.send(update.message);
+    } catch (error) {
+      log.error({ err: error, spaceId }, 'Could not send update to subscriber');
+    }
+  }
+};
+
+export const publishToViewers = (
+  log: FastifyBaseLogger,
+  spaceId: string,
+  build: (tx: DbTransaction, version: number) => Promise<ServerMessage>,
+): void => {
+  broadcastToViewers(log, spaceId, build).catch((error: unknown) => {
+    log.error({ err: error, spaceId }, 'Realtime notification failed');
+  });
 };

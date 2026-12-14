@@ -1,0 +1,28 @@
+meta {
+  name: Owner restricts editing to invitees
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{baseUrl}}/spaces/{{playlistSpaceId}}
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{ownerToken}}
+}
+
+body:json {
+  {
+    "accessMode": "invited_only"
+  }
+}
+
+tests {
+  test("the playlist now requires an invitation to edit", () => {
+    expect(res.status).to.equal(200);
+    expect(res.body.accessMode).to.equal("invited_only");
+  });
+}

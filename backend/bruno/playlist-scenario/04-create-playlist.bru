@@ -1,0 +1,39 @@
+meta {
+  name: Owner creates a public playlist
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/spaces
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{ownerToken}}
+}
+
+body:json {
+  {
+    "kind": "playlist",
+    "name": "{{playlistName}}",
+    "visibility": "public",
+    "accessMode": "everyone"
+  }
+}
+
+script:pre-request {
+  bru.setVar("playlistName", `bruno-playlist-${Date.now()}`);
+}
+
+script:post-response {
+  if (res.status === 201) bru.setVar("playlistSpaceId", res.body.id);
+}
+
+tests {
+  test("new playlist starts at version 1", () => {
+    expect(res.status).to.equal(201);
+    expect(res.body.version).to.equal(1);
+  });
+}
