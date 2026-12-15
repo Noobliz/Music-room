@@ -7,7 +7,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version "2.2.10"
 }
 
-// Le .env racine (git-ignoré) est lu sur le PC au moment de la compilation.
+// .env lu sur le pc au moment de la compilation
+
 val envFile: File = rootProject.projectDir.parentFile.resolve(".env")
 if (!envFile.exists()) {
     error("Fichier .env introuvable (${envFile.path}). Copier .env.example en .env à la racine du repo.")
@@ -20,6 +21,12 @@ val env: Map<String, String> = envFile.readLines()
 val googleWebClientId: String = env["SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID"]
     ?.takeIf { value: String -> value.endsWith(".apps.googleusercontent.com") }
     ?: error("SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID absent ou invalide dans .env (client ID Web Google attendu).")
+val apiPort: String = env["API_PORT"] ?: error("API_PORT absent du .env")
+
+val apiBaseUrl: String = (env["MOBILE_API_BASE_URL"]
+    ?.takeIf { value: String -> value.isNotEmpty() }
+    ?: "http://10.0.2.2:$apiPort")
+    .let {url: String -> if (url.endsWith("/")) url else "$url/"}
 
 android {
     namespace = "com.example.musicroom"
@@ -35,7 +42,7 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:3000/\"")
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 

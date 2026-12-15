@@ -3,6 +3,7 @@ package com.example.musicroom
 import android.app.Application
 import com.example.musicroom.core.network.ApiClient
 import com.example.musicroom.core.session.SessionManager
+import com.example.musicroom.core.storage.ServerConfig
 import com.example.musicroom.core.storage.SessionStorage
 import com.example.musicroom.feature.auth.data.AuthApiService
 import com.example.musicroom.feature.auth.data.AuthRepository
@@ -16,6 +17,7 @@ class MusicRoomApp: Application() {
 
     val sessionManager: SessionManager by lazy { SessionManager(SessionStorage(this))}
 
+    val serverConfig: ServerConfig by lazy { ServerConfig(this) }
     val authedRetrofit: Retrofit by lazy {
         ApiClient.authenticatedRetrofit(sessionManager)
     }
@@ -42,6 +44,11 @@ class MusicRoomApp: Application() {
 
     val friendsRepository: FriendsRepository by lazy {
         FriendsRepository(friendsApi, ApiClient.json)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        ApiClient.serverConfig = serverConfig
     }
 
 }
