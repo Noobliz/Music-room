@@ -37,7 +37,6 @@ object ApiClient {
         buildRetrofit(client).create(AuthApiService::class.java)
     }
 
-
     fun authenticatedRetrofit(sessionManager: SessionManager): Retrofit{
         val authedClient: OkHttpClient = client.newBuilder()
             .addInterceptor(AuthInterceptor(sessionManager))

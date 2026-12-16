@@ -11,6 +11,8 @@ import com.example.musicroom.feature.friends.data.FriendsApiService
 import com.example.musicroom.feature.friends.data.FriendsRepository
 import com.example.musicroom.feature.profile.data.ProfileApiService
 import com.example.musicroom.feature.profile.data.ProfileRepository
+import com.example.musicroom.feature.tracks.data.TracksApiService
+import com.example.musicroom.feature.tracks.data.TracksRepository
 import retrofit2.Retrofit
 
 class MusicRoomApp: Application() {
@@ -34,6 +36,13 @@ class MusicRoomApp: Application() {
         authedRetrofit.create(FriendsApiService::class.java)
     }
 
+    val tracksApi: TracksApiService by lazy {
+        authedRetrofit.create(TracksApiService::class.java)
+    }
+
+    val tracksRepository: TracksRepository by lazy {
+        TracksRepository(tracksApi, ApiClient.json)
+    }
     val authRepository: AuthRepository by lazy {
         AuthRepository(ApiClient.authApi, authenticatedApi, ApiClient.json, sessionManager)
     }
