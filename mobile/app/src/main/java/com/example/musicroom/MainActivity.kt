@@ -57,6 +57,8 @@ import com.example.musicroom.feature.friends.data.FriendRequest
 import com.example.musicroom.feature.friends.data.Relationship
 import com.example.musicroom.feature.friends.ui.FriendsScreen
 import com.example.musicroom.feature.friends.ui.FriendsViewModel
+import com.example.musicroom.feature.tracks.ui.SearchTracksScreen
+import com.example.musicroom.feature.tracks.ui.SearchTracksViewModel
 import com.example.musicroom.feature.friends.ui.UserProfileScreen
 import com.example.musicroom.feature.friends.ui.UserProfileViewModel
 import com.example.musicroom.feature.friends.ui.UserSearchScreen
@@ -97,6 +99,8 @@ class MainActivity : ComponentActivity() {
 
     private val friendsViewModel: FriendsViewModel by viewModels { FriendsViewModel.Factory }
 
+    private val searchTracksViewModel: SearchTracksViewModel by viewModels { SearchTracksViewModel.Factory }
+
     private val serverSettingsViewModel: ServerSettingsViewModel by viewModels { ServerSettingsViewModel.Factory }
     private val googleCredentialProvider: GoogleCredentialProvider = GoogleCredentialProvider()
     private val healthViewModel: HealthViewModel by viewModels()
@@ -136,6 +140,7 @@ class MainActivity : ComponentActivity() {
             var selectedRelationship: Relationship? by rememberSaveable { mutableStateOf(null) }
             var selectedRequestId: String? by rememberSaveable { mutableStateOf(null) }
             var showFriends: Boolean by rememberSaveable { mutableStateOf(false) }
+            var showCatalog: Boolean by rememberSaveable { mutableStateOf(false) }
             var showServerDialog: Boolean by rememberSaveable { mutableStateOf(false) }
 
             fun openUserProfile(userId: String, relationship: Relationship, requestId: String?) {
@@ -188,6 +193,7 @@ class MainActivity : ComponentActivity() {
                                     selectedRequestId = null
                                     showFriends = false
                                     friendsViewModel.reset()
+                                    showCatalog = false
                                 }
                             }
                             if (deepLink is AuthDeepLink.VerifyEmail) {
@@ -350,6 +356,16 @@ class MainActivity : ComponentActivity() {
                                         onBackClick = { showFriends = false },
                                         modifier = Modifier.padding(innerPadding),
                                     )
+                                } else if (showCatalog) {
+                                    BackHandler { showCatalog = false }
+                                    SearchTracksScreen(
+                                        state = searchTracksViewModel.state,
+                                        onQueryChange = { searchTracksViewModel.onQueryChange(it) },
+                                        onSearchClick = { searchTracksViewModel.search() },
+                                        onLoadMore = { searchTracksViewModel.loadMore() },
+                                        onBackClick = { showCatalog = false },
+                                        modifier = Modifier.padding(innerPadding),
+                                    )
                                 } else if (showUserSearch) {
                                     LaunchedEffect(Unit) { userSearchViewModel.refresh() }
                                     BackHandler { showUserSearch = false }
@@ -401,6 +417,7 @@ class MainActivity : ComponentActivity() {
                                         onProfileClick = { showProfile = true },
                                         onUserSearchClick = { showUserSearch = true },
                                         onFriendsClick = { showFriends = true },
+                                        onCatalogClick = { showCatalog = true },
                                         modifier = Modifier.padding(innerPadding),
                                     )
                                 }

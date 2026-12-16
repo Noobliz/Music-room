@@ -38,6 +38,7 @@ fun HomeScreen(
     onProfileClick: () -> Unit,
     onUserSearchClick: () -> Unit,
     onFriendsClick: () -> Unit,
+    onCatalogClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val initial: String = user.username.firstOrNull()?.uppercase() ?: "?"
@@ -120,6 +121,17 @@ fun HomeScreen(
                         .height(52.dp)
                 ) {
                     Text("Mes amis")
+                }
+                Spacer(modifier = Modifier.height(28.dp))
+                // Bouton temporaire (ticket 007) en attendant Navigation Compose.
+                OutlinedButton(
+                    onClick = onCatalogClick,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                ) {
+                    Text("Catalogue")
                 }
                 Spacer(modifier = Modifier.height(28.dp))
                 OutlinedButton(
