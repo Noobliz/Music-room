@@ -2,6 +2,7 @@ package com.example.musicroom
 
 import android.app.Application
 import com.example.musicroom.core.network.ApiClient
+import com.example.musicroom.core.player.AudioPlayer
 import com.example.musicroom.core.session.SessionManager
 import com.example.musicroom.core.storage.ServerConfig
 import com.example.musicroom.core.storage.SessionStorage
@@ -43,6 +44,11 @@ class MusicRoomApp: Application() {
     val tracksRepository: TracksRepository by lazy {
         TracksRepository(tracksApi, ApiClient.json)
     }
+
+    // One player for the whole app (one track at a time, music goes on across screens).
+    // "this" is the Application: a Context that lives as long as the app
+    // Never released: it dies with the process, like the other objects created here.
+    val audioPlayer: AudioPlayer by lazy { AudioPlayer(this, tracksRepository) }
     val authRepository: AuthRepository by lazy {
         AuthRepository(ApiClient.authApi, authenticatedApi, ApiClient.json, sessionManager)
     }

@@ -1,6 +1,6 @@
 package com.example.musicroom.feature.tracks.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,13 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.example.musicroom.core.ui.AppTextField
 import com.example.musicroom.core.ui.ErrorBanner
 import com.example.musicroom.core.ui.PrimaryButton
@@ -45,6 +42,7 @@ fun SearchTracksScreen(
     onQueryChange: (String) -> Unit,
     onSearchClick: () -> Unit,
     onLoadMore: () -> Unit,
+    onTrackClick: (Track) -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -85,7 +83,7 @@ fun SearchTracksScreen(
                 }
 
                 is SearchResult.Loaded -> {
-                    TrackList(result = result, onLoadMore = onLoadMore)
+                    TrackList(result = result, onLoadMore = onLoadMore, onTrackClick = onTrackClick)
                 }
             }
         }
@@ -93,10 +91,14 @@ fun SearchTracksScreen(
 }
 
 @Composable
-private fun TrackList(result: SearchResult.Loaded, onLoadMore: () -> Unit) {
+private fun TrackList(
+    result: SearchResult.Loaded,
+    onLoadMore: () -> Unit,
+    onTrackClick: (Track) -> Unit,
+) {
     LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items(result.tracks, key = { track: Track -> track.id }) { track: Track ->
-            TrackRow(track = track)
+            TrackRow(track = track, onClick = { onTrackClick(track) })
         }
 
         item {
@@ -133,12 +135,13 @@ private fun TrackList(result: SearchResult.Loaded, onLoadMore: () -> Unit) {
 }
 
 @Composable
-private fun TrackRow(track: Track, modifier: Modifier = Modifier) {
+private fun TrackRow(track: Track, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(vertical = 6.dp),
     ) {
         TrackCover(coverUrl = track.coverUrl)
@@ -165,32 +168,6 @@ private fun TrackRow(track: Track, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-// Squared, music note background when no image is available
-@Composable
-private fun TrackCover(coverUrl: String?) {
-    val shape = MaterialTheme.shapes.small
-    if (coverUrl != null) {
-        AsyncImage(
-            model = coverUrl,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(56.dp)
-                .clip(shape),
-        )
-    } else {
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("♪", style = MaterialTheme.typography.titleLarge)
-        }
     }
 }
 
@@ -228,7 +205,7 @@ private fun SearchTracksLoadedPreview() {
                     loadMore = LoadMoreState.LoadingOffset,
                 ),
             ),
-            onQueryChange = {}, onSearchClick = {}, onLoadMore = {}, onBackClick = {},
+            onQueryChange = {}, onSearchClick = {}, onLoadMore = {}, onTrackClick = {}, onBackClick = {},
         )
     }
 }
@@ -239,7 +216,7 @@ private fun SearchTracksEmptyPreview() {
     MusicroomTheme {
         SearchTracksScreen(
             state = SearchTracksState(query = "zzz", result = SearchResult.NoResult),
-            onQueryChange = {}, onSearchClick = {}, onLoadMore = {}, onBackClick = {},
+            onQueryChange = {}, onSearchClick = {}, onLoadMore = {}, onTrackClick = {}, onBackClick = {},
         )
     }
 }
@@ -250,7 +227,7 @@ private fun SearchTracksFailedPreview() {
     MusicroomTheme {
         SearchTracksScreen(
             state = SearchTracksState(query = "", result = SearchResult.Failed(AuthError.Network)),
-            onQueryChange = {}, onSearchClick = {}, onLoadMore = {}, onBackClick = {},
+            onQueryChange = {}, onSearchClick = {}, onLoadMore = {}, onTrackClick = {}, onBackClick = {},
         )
     }
 }

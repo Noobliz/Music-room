@@ -57,6 +57,8 @@ import com.example.musicroom.feature.friends.data.FriendRequest
 import com.example.musicroom.feature.friends.data.Relationship
 import com.example.musicroom.feature.friends.ui.FriendsScreen
 import com.example.musicroom.feature.friends.ui.FriendsViewModel
+import com.example.musicroom.core.player.AudioPlayer
+import com.example.musicroom.core.player.PlayerBar
 import com.example.musicroom.feature.tracks.ui.SearchTracksScreen
 import com.example.musicroom.feature.tracks.ui.SearchTracksViewModel
 import com.example.musicroom.feature.friends.ui.UserProfileScreen
@@ -100,6 +102,8 @@ class MainActivity : ComponentActivity() {
     private val friendsViewModel: FriendsViewModel by viewModels { FriendsViewModel.Factory }
 
     private val searchTracksViewModel: SearchTracksViewModel by viewModels { SearchTracksViewModel.Factory }
+
+    private val audioPlayer: AudioPlayer by lazy { (application as MusicRoomApp).audioPlayer }
 
     private val serverSettingsViewModel: ServerSettingsViewModel by viewModels { ServerSettingsViewModel.Factory }
     private val googleCredentialProvider: GoogleCredentialProvider = GoogleCredentialProvider()
@@ -172,6 +176,17 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxSize(),
                             containerColor = Color.Transparent,
                             contentWindowInsets = WindowInsets.safeDrawing,
+                            bottomBar = {
+                                if (currentUser != null) {
+                                    PlayerBar(
+                                        state = audioPlayer.state,
+                                        onTogglePlayPause = { audioPlayer.togglePlayPause() },
+                                        onSeek = { audioPlayer.seekTo(it) },
+                                        onRetry = { audioPlayer.retry() },
+                                        onClose = { audioPlayer.stop() },
+                                    )
+                                }
+                            },
                         ) { innerPadding ->
                             val deepLink: AuthDeepLink? = mainViewModel.pendingDeepLink
                             val user: AuthUser? = currentUser
@@ -194,6 +209,7 @@ class MainActivity : ComponentActivity() {
                                     showFriends = false
                                     friendsViewModel.reset()
                                     showCatalog = false
+                                    audioPlayer.stop()
                                 }
                             }
                             if (deepLink is AuthDeepLink.VerifyEmail) {
@@ -228,7 +244,7 @@ class MainActivity : ComponentActivity() {
                                             p
                                         )
                                     },
-                                    // Le token vient du lien : MainActivity le connaît, l'écran n'a pas besoin de le voir
+
                                     onSubmitClick = { resetPasswordViewModel.submit(deepLink.tokenHash) },
                                     onGoToLoginClick = {
                                         mainViewModel.consumeDeepLink()
@@ -363,6 +379,7 @@ class MainActivity : ComponentActivity() {
                                         onQueryChange = { searchTracksViewModel.onQueryChange(it) },
                                         onSearchClick = { searchTracksViewModel.search() },
                                         onLoadMore = { searchTracksViewModel.loadMore() },
+                                        onTrackClick = { audioPlayer.play(it) },
                                         onBackClick = { showCatalog = false },
                                         modifier = Modifier.padding(innerPadding),
                                     )
