@@ -43,4 +43,19 @@ sealed interface AuthError {
 
     data object FriendNotFound : AuthError
 
+    // Espaces (ticket 007)
+    data object SpaceNotFound : AuthError
+
+    data object SpaceActionForbidden : AuthError
+
+    data object NotSpaceOwner : AuthError
+
+    data object CannotInviteSelf : AuthError
+
+    data object InviteeNotFriend : AuthError
+
+    data object AlreadyInvited : AuthError
+
+    data object SpaceInvitationNotFound : AuthError
+
 }

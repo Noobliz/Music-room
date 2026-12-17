@@ -26,4 +26,11 @@ fun AuthError.toMessage(): String =
         AuthError.FriendRequestExists -> "Une demande est déjà en attente avec cette personne."
         AuthError.FriendRequestNotFound -> "Cette demande n'existe plus. Actualisez la liste."
         AuthError.FriendNotFound -> "Cette personne ne fait plus partie de vos amis."
+        AuthError.SpaceNotFound -> "Cet espace n'existe pas ou vous n'y avez pas accès."
+        AuthError.SpaceActionForbidden -> "Vous n'avez pas le droit d'agir dans cet espace."
+        AuthError.NotSpaceOwner -> "Seul le propriétaire de l'espace peut faire cela."
+        AuthError.CannotInviteSelf -> "Vous ne pouvez pas vous inviter vous-même."
+        AuthError.InviteeNotFriend -> "Vous ne pouvez inviter que vos amis."
+        AuthError.AlreadyInvited -> "Cette personne est déjà invitée."
+        AuthError.SpaceInvitationNotFound -> "Cette invitation n'existe plus. Actualisez la liste."
     }

@@ -21,5 +21,12 @@ fun ErrorBody.toAuthError(httpCode: Int): AuthError =
         "FRIEND_REQUEST_EXISTS" -> AuthError.FriendRequestExists
         "FRIEND_REQUEST_NOT_FOUND" -> AuthError.FriendRequestNotFound
         "FRIEND_NOT_FOUND" -> AuthError.FriendNotFound
+        "SPACE_NOT_FOUND" -> AuthError.SpaceNotFound
+        "SPACE_ACTION_FORBIDDEN" -> AuthError.SpaceActionForbidden
+        "NOT_SPACE_OWNER" -> AuthError.NotSpaceOwner
+        "CANNOT_INVITE_SELF" -> AuthError.CannotInviteSelf
+        "INVITEE_NOT_FRIEND" -> AuthError.InviteeNotFriend
+        "ALREADY_INVITED" -> AuthError.AlreadyInvited
+        "SPACE_INVITATION_NOT_FOUND" -> AuthError.SpaceInvitationNotFound
         else -> AuthError.Unknown(httpCode)
     }
