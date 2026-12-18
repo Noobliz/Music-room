@@ -83,6 +83,9 @@ class SpaceDetailViewModel(
                 if (event.serverError.code == "SPACE_NOT_FOUND") showAccessLost()
                 else if (BuildConfig.DEBUG) Log.w(TAG, "Realtime error ${event.serverError.code}")
             }
+            is RealtimeEvent.Reconnected -> {
+                load(current.id)
+            }
         }
     }
 

@@ -52,6 +52,8 @@ import com.example.musicroom.core.ui.Snowfall
 import com.example.musicroom.feature.friends.ui.FriendsViewModel
 import com.example.musicroom.core.player.AudioPlayer
 import com.example.musicroom.core.player.PlayerBar
+import com.example.musicroom.core.realtime.RealtimeClient
+import com.example.musicroom.core.realtime.RealtimeEvent
 import com.example.musicroom.feature.tracks.ui.SearchTracksViewModel
 import com.example.musicroom.feature.friends.ui.UserProfileViewModel
 import com.example.musicroom.feature.friends.ui.UserSearchViewModel
@@ -90,6 +92,8 @@ class MainActivity : ComponentActivity() {
     private val searchTracksViewModel: SearchTracksViewModel by viewModels { SearchTracksViewModel.Factory }
 
     private val audioPlayer: AudioPlayer by lazy { (application as MusicRoomApp).audioPlayer }
+
+    private val realtimeClient: RealtimeClient by lazy { (application as MusicRoomApp).realtimeClient }
 
     private val serverSettingsViewModel: ServerSettingsViewModel by viewModels { ServerSettingsViewModel.Factory }
     private val googleCredentialProvider: GoogleCredentialProvider = GoogleCredentialProvider()
@@ -172,6 +176,7 @@ class MainActivity : ComponentActivity() {
                                     userProfileViewModel.reset()
                                     friendsViewModel.reset()
                                     audioPlayer.stop()
+                                    realtimeClient.reset()
                                 }
                             }
                             if (deepLink is AuthDeepLink.VerifyEmail) {

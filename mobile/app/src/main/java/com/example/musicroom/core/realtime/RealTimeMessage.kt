@@ -40,6 +40,8 @@ sealed interface RealtimeEvent {
     data class SpaceAccessRevoked(val spaceId: String, val version: Int) : RealtimeEvent
     data class Subscribed(val spaceId: String, val version: Int) : RealtimeEvent
     data class ServerError(val serverError: RealtimeErrorData, val spaceId: String?): RealtimeEvent
+    // Not sent by the server: emitted by RealtimeClient after a lost connection came back
+    data object Reconnected : RealtimeEvent
 }
 
 fun ServerMessage.toEvent(json: Json): RealtimeEvent? {
