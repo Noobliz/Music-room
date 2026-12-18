@@ -3,6 +3,7 @@ package com.example.musicroom
 import android.app.Application
 import com.example.musicroom.core.network.ApiClient
 import com.example.musicroom.core.player.AudioPlayer
+import com.example.musicroom.core.realtime.RealtimeClient
 import com.example.musicroom.core.session.SessionManager
 import com.example.musicroom.core.storage.ServerConfig
 import com.example.musicroom.core.storage.SessionStorage
@@ -16,6 +17,7 @@ import com.example.musicroom.feature.spaces.data.SpacesApiService
 import com.example.musicroom.feature.spaces.data.SpacesRepository
 import com.example.musicroom.feature.tracks.data.TracksApiService
 import com.example.musicroom.feature.tracks.data.TracksRepository
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 
 class MusicRoomApp: Application() {
@@ -23,8 +25,12 @@ class MusicRoomApp: Application() {
     val sessionManager: SessionManager by lazy { SessionManager(SessionStorage(this))}
 
     val serverConfig: ServerConfig by lazy { ServerConfig(this) }
+
+    val authedClient: OkHttpClient by lazy {
+        ApiClient.authenticatedClient(sessionManager)
+    }
     val authedRetrofit: Retrofit by lazy {
-        ApiClient.authenticatedRetrofit(sessionManager)
+        ApiClient.authenticatedRetrofit(authedClient)
     }
 
     val authenticatedApi: AuthApiService by lazy {
@@ -51,6 +57,9 @@ class MusicRoomApp: Application() {
     // "this" is the Application: a Context that lives as long as the app
     // Never released: it dies with the process, like the other objects created here.
     val audioPlayer: AudioPlayer by lazy { AudioPlayer(this, tracksRepository) }
+
+    val realtimeClient: RealtimeClient by lazy {
+        RealtimeClient(authedClient, serverConfig, ApiClient.json) }
     val authRepository: AuthRepository by lazy {
         AuthRepository(ApiClient.authApi, authenticatedApi, ApiClient.json, sessionManager)
     }

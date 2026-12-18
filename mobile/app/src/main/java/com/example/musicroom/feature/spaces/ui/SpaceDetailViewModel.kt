@@ -1,5 +1,6 @@
 package com.example.musicroom.feature.spaces.ui
 
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -9,7 +10,10 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.musicroom.BuildConfig
 import com.example.musicroom.MusicRoomApp
+import com.example.musicroom.core.realtime.RealtimeClient
+import com.example.musicroom.core.realtime.RealtimeEvent
 import com.example.musicroom.feature.auth.data.AuthError
 import com.example.musicroom.feature.auth.data.AuthResult
 import com.example.musicroom.feature.friends.data.FriendUser
@@ -27,12 +31,69 @@ import kotlinx.coroutines.launch
 class SpaceDetailViewModel(
     private val spacesRepository: SpacesRepository,
     private val friendsRepository: FriendsRepository,
+    private val realtimeClient: RealtimeClient,
 ) : ViewModel() {
     var state: SpaceDetailState by mutableStateOf(SpaceDetailState())
         private set
 
     private var loadJob: Job? = null
+    private var subscribedSpaceId: String? = null
 
+    init {
+        viewModelScope.launch {
+            realtimeClient.events.collect { event: RealtimeEvent -> onRealtimeEvent(event) }
+        }
+    }
+
+    override fun onCleared() {
+        subscribedSpaceId?.let { id: String -> realtimeClient.unsubscribe(id) }
+        super.onCleared()
+    }
+
+    // "events" is shared by every open space: each branch first drops the events of other spaces.
+    private fun onRealtimeEvent(event: RealtimeEvent) {
+        val current: Space = (state.space as? LoadState.Loaded)?.data ?: return   //not loaded yet
+        val known: Int = current.version
+        when (event) {
+            is RealtimeEvent.Subscribed -> {
+                if (event.spaceId != current.id) return
+                // Changed between our GET and our subscribe: we missed it
+                if (event.version > known) load(current.id)
+            }
+            is RealtimeEvent.SpaceUpdated -> {
+                if (event.space.id != current.id) return
+                when {
+                    event.version < known -> Unit                   // late message, we already have newer
+                    event.version > known + 1 -> load(current.id)   // messages were missed
+                    else -> state = state.copy(space = LoadState.Loaded(event.space))
+                }
+            }
+            is RealtimeEvent.SpaceDeleted -> {
+                if (event.spaceId != current.id) return
+                // Same as our own deletion: the navigation goes back to the list
+                state = state.copy(deleted = true)
+            }
+            is RealtimeEvent.SpaceAccessRevoked -> {
+                if (event.spaceId != current.id) return
+                showAccessLost()
+            }
+            is RealtimeEvent.ServerError -> {
+                if (event.spaceId != current.id) return
+                // SPACE_NOT_FOUND on our subscribe: access lost between the GET and the subscribe.
+                if (event.serverError.code == "SPACE_NOT_FOUND") showAccessLost()
+                else if (BuildConfig.DEBUG) Log.w(TAG, "Realtime error ${event.serverError.code}")
+            }
+        }
+    }
+
+
+    private fun showAccessLost() {
+        state = state.copy(
+            space = LoadState.Failed(AuthError.SpaceNotFound),
+            invitations = null,
+            invitableFriends = null,
+        )
+    }
     // Full reload from the API (also what we will do after a realtime reconnection)
     fun load(spaceId: String) {
         loadJob?.cancel()
@@ -41,6 +102,10 @@ class SpaceDetailViewModel(
             when (val res: AuthResult<Space> = spacesRepository.getSpace(spaceId)) {
                 is AuthResult.Failure -> state = state.copy(space = LoadState.Failed(res.error), invitations = null)
                 is AuthResult.Success -> {
+                    if (subscribedSpaceId == null) {
+                        subscribedSpaceId = spaceId
+                        realtimeClient.subscribe(spaceId)
+                    }
                     val space: Space = res.data
                     if (space.myRole != SpaceRole.OWNER) {
                         state = state.copy(space = LoadState.Loaded(space), invitations = null)
@@ -140,10 +205,12 @@ class SpaceDetailViewModel(
         (state.invitations as? LoadState.Loaded)?.data?.map { it.user.id }?.toSet().orEmpty()
 
     companion object {
+        private const val TAG: String = "SpaceDetailVM"
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val app: MusicRoomApp = this[APPLICATION_KEY] as MusicRoomApp
-                SpaceDetailViewModel(app.spacesRepository, app.friendsRepository)
+                SpaceDetailViewModel(app.spacesRepository, app.friendsRepository, app.realtimeClient)
             }
         }
     }
