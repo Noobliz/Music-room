@@ -38,6 +38,8 @@ fun HomeScreen(
     onProfileClick: () -> Unit,
     onUserSearchClick: () -> Unit,
     onFriendsClick: () -> Unit,
+    onCatalogClick: () -> Unit,
+    onSpacesClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val initial: String = user.username.firstOrNull()?.uppercase() ?: "?"
@@ -120,6 +122,26 @@ fun HomeScreen(
                         .height(52.dp)
                 ) {
                     Text("Mes amis")
+                }
+                Spacer(modifier = Modifier.height(28.dp))
+                OutlinedButton(
+                    onClick = onSpacesClick,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                ) {
+                    Text("Espaces")
+                }
+                Spacer(modifier = Modifier.height(28.dp))
+                OutlinedButton(
+                    onClick = onCatalogClick,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                ) {
+                    Text("Catalogue")
                 }
                 Spacer(modifier = Modifier.height(28.dp))
                 OutlinedButton(
