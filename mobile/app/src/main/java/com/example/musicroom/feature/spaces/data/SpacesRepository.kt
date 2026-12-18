@@ -21,6 +21,9 @@ class SpacesRepository(
     suspend fun createSpace(request: CreateSpaceRequest): AuthResult<Space> =
         safeApiCall(json) { api.createSpace(request) }
 
+    suspend fun deleteSpace(id: String): AuthResult<Unit> =
+        safeApiCall(json, emptyBody = Unit) { api.deleteSpace(id) }
+
     suspend fun getInvitations(spaceId: String): AuthResult<List<SpaceInvitation>> =
         safeApiCall(json) { api.getInvitations(spaceId) }
 

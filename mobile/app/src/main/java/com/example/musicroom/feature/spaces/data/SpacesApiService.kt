@@ -8,11 +8,10 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-// kind is a String here: Retrofit turns @Query values into text with toString(),
-// it ignores @SerialName, so SpaceKind.EVENT would be sent as "EVENT" (400).
+
 interface SpacesApiService {
 
-    // Public spaces only (mine included). q = null: most recent first
+
     @GET("spaces")
     suspend fun searchSpaces(
         @Query("q") q: String?,
@@ -21,7 +20,7 @@ interface SpacesApiService {
         @Query("offset") offset: Int,
     ): Response<SpacePage>
 
-    // Spaces I own or I am invited to, public or private
+
     @GET("spaces/mine")
     suspend fun getMySpaces(
         @Query("kind") kind: String?,
@@ -35,6 +34,10 @@ interface SpacesApiService {
     @POST("spaces")
     suspend fun createSpace(@Body body: CreateSpaceRequest): Response<Space>
 
+
+    @DELETE("spaces/{id}")
+    suspend fun deleteSpace(@Path("id") id: String): Response<Unit>
+
     @GET("spaces/{id}/invitations")
     suspend fun getInvitations(@Path("id") spaceId: String): Response<List<SpaceInvitation>>
 
@@ -44,7 +47,7 @@ interface SpacesApiService {
         @Body body: InviteToSpaceRequest,
     ): Response<SpaceInvitation>
 
-    // 204 No Content: owner removes an invitation, or an invited user leaves
+
     @DELETE("spaces/{id}/invitations/{userId}")
     suspend fun removeInvitation(
         @Path("id") spaceId: String,

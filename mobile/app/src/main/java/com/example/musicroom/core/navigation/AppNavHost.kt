@@ -17,6 +17,7 @@ import com.example.musicroom.feature.home.ui.HomeScreen
 import com.example.musicroom.feature.profile.ui.EditProfileViewModel
 import com.example.musicroom.feature.profile.ui.ProfileViewModel
 import com.example.musicroom.feature.profile.ui.profileDestinations
+import com.example.musicroom.feature.spaces.ui.spacesDestinations
 import com.example.musicroom.feature.tracks.ui.SearchTracksViewModel
 import com.example.musicroom.feature.tracks.ui.catalogDestination
 
@@ -52,6 +53,7 @@ fun AppNavHost(
                 onProfileClick = { navController.navigate(ProfileRoute) },
                 onFriendsClick = { navController.navigate(FriendsRoute) },
                 onCatalogClick = { navController.navigate(CatalogRoute) },
+                onSpacesClick = { navController.navigate(SpacesRoute) },
                 onLinkedAccountsClick = { navController.navigate(LinkedAccountsRoute) },
                 onUserSearchClick = { navController.navigate(UserSearchRoute) },
             )
@@ -60,5 +62,6 @@ fun AppNavHost(
         linkedAccountsDestination(navController, linkedAccountsViewModel, onLinkGoogleClick)
         friendsDestinations(navController, friendsViewModel, userSearchViewModel, userProfileViewModel)
         catalogDestination(navController, searchTracksViewModel, onTrackClick = { audioPlayer.play(it) })
+        spacesDestinations(navController)
     }
 }

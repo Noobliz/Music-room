@@ -39,6 +39,7 @@ fun HomeScreen(
     onUserSearchClick: () -> Unit,
     onFriendsClick: () -> Unit,
     onCatalogClick: () -> Unit,
+    onSpacesClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val initial: String = user.username.firstOrNull()?.uppercase() ?: "?"
@@ -123,7 +124,16 @@ fun HomeScreen(
                     Text("Mes amis")
                 }
                 Spacer(modifier = Modifier.height(28.dp))
-                // Bouton temporaire (ticket 007) en attendant Navigation Compose.
+                OutlinedButton(
+                    onClick = onSpacesClick,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                ) {
+                    Text("Espaces")
+                }
+                Spacer(modifier = Modifier.height(28.dp))
                 OutlinedButton(
                     onClick = onCatalogClick,
                     shape = MaterialTheme.shapes.large,
