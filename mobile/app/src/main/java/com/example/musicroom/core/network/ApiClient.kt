@@ -15,7 +15,7 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
 object ApiClient {
 
-    //    (promesse) va etre remplie par musicroomapp.oncreate() avant le premier appel reseau
+    //   lateinit is a promess: it will be filled by musicroomapp.oncreate()
     lateinit var serverConfig: ServerConfig
     val json: Json = Json
 
@@ -37,13 +37,15 @@ object ApiClient {
         buildRetrofit(client).create(AuthApiService::class.java)
     }
 
-
-    fun authenticatedRetrofit(sessionManager: SessionManager): Retrofit{
+    fun authenticatedClient(sessionManager: SessionManager): OkHttpClient {
         val authedClient: OkHttpClient = client.newBuilder()
             .addInterceptor(AuthInterceptor(sessionManager))
             .authenticator(TokenAuthenticator(sessionManager, authApi))
             .build()
-        val retrofit = buildRetrofit(authedClient)
+        return authedClient
+    }
+    fun authenticatedRetrofit(client: OkHttpClient): Retrofit{
+        val retrofit = buildRetrofit(client)
         return retrofit
     }
 }

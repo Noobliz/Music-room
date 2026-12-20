@@ -30,8 +30,6 @@ import com.example.musicroom.feature.auth.ui.ConfirmEmailScreen
 import com.example.musicroom.feature.auth.ui.ConfirmEmailViewModel
 import com.example.musicroom.feature.auth.ui.ForgotPasswordScreen
 import com.example.musicroom.feature.auth.ui.ForgotPasswordViewModel
-import com.example.musicroom.feature.auth.ui.HealthViewModel
-import com.example.musicroom.feature.auth.ui.LinkedAccountsScreen
 import com.example.musicroom.feature.auth.ui.LinkedAccountsViewModel
 import com.example.musicroom.feature.auth.ui.LoginScreen
 import com.example.musicroom.feature.auth.ui.LoginViewModel
@@ -41,31 +39,25 @@ import com.example.musicroom.feature.auth.ui.SignupScreen
 import com.example.musicroom.feature.auth.ui.SignupViewModel
 import com.example.musicroom.feature.auth.ui.VerifyEmailScreen
 import com.example.musicroom.feature.auth.ui.VerifyEmailViewModel
-import com.example.musicroom.feature.home.ui.HomeScreen
 import com.example.musicroom.ui.theme.MusicroomTheme
 import kotlinx.coroutines.launch
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
+import com.example.musicroom.core.navigation.AppNavHost
 import com.example.musicroom.core.ui.Snowfall
-import com.example.musicroom.feature.friends.data.Friend
-import com.example.musicroom.feature.friends.data.FriendRequest
-import com.example.musicroom.feature.friends.data.Relationship
-import com.example.musicroom.feature.friends.ui.FriendsScreen
 import com.example.musicroom.feature.friends.ui.FriendsViewModel
-import com.example.musicroom.feature.friends.ui.UserProfileScreen
+import com.example.musicroom.core.player.AudioPlayer
+import com.example.musicroom.core.player.PlayerBar
+import com.example.musicroom.core.realtime.RealtimeClient
+import com.example.musicroom.core.realtime.RealtimeEvent
+import com.example.musicroom.feature.tracks.ui.SearchTracksViewModel
 import com.example.musicroom.feature.friends.ui.UserProfileViewModel
-import com.example.musicroom.feature.friends.ui.UserSearchScreen
 import com.example.musicroom.feature.friends.ui.UserSearchViewModel
-import com.example.musicroom.feature.profile.ui.EditProfileScreen
-import com.example.musicroom.feature.profile.ui.EditProfileState
 import com.example.musicroom.feature.profile.ui.EditProfileViewModel
-import com.example.musicroom.feature.profile.ui.ProfileScreen
-import com.example.musicroom.feature.profile.ui.ProfileState
 import com.example.musicroom.feature.profile.ui.ProfileViewModel
 import com.example.musicroom.feature.settings.ui.ServerAddressDialog
 import com.example.musicroom.feature.settings.ui.ServerSettingsViewModel
@@ -97,9 +89,14 @@ class MainActivity : ComponentActivity() {
 
     private val friendsViewModel: FriendsViewModel by viewModels { FriendsViewModel.Factory }
 
+    private val searchTracksViewModel: SearchTracksViewModel by viewModels { SearchTracksViewModel.Factory }
+
+    private val audioPlayer: AudioPlayer by lazy { (application as MusicRoomApp).audioPlayer }
+
+    private val realtimeClient: RealtimeClient by lazy { (application as MusicRoomApp).realtimeClient }
+
     private val serverSettingsViewModel: ServerSettingsViewModel by viewModels { ServerSettingsViewModel.Factory }
     private val googleCredentialProvider: GoogleCredentialProvider = GoogleCredentialProvider()
-    private val healthViewModel: HealthViewModel by viewModels()
 
     private fun onAvatarPicked(uri: Uri) {
         lifecycleScope.launch {
@@ -128,28 +125,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             var showSignup: Boolean by rememberSaveable { mutableStateOf(false) }
             var showForgotPassword: Boolean by rememberSaveable { mutableStateOf(false) }
-            var showLinkedAccounts: Boolean by rememberSaveable { mutableStateOf(false) }
-            var showProfile: Boolean by rememberSaveable { mutableStateOf(false) }
-            var showEditProfile: Boolean by rememberSaveable { mutableStateOf(false) }
-            var showUserSearch: Boolean by rememberSaveable { mutableStateOf(false) }
-            var selectedUserId: String? by rememberSaveable { mutableStateOf(null) }
-            var selectedRelationship: Relationship? by rememberSaveable { mutableStateOf(null) }
-            var selectedRequestId: String? by rememberSaveable { mutableStateOf(null) }
-            var showFriends: Boolean by rememberSaveable { mutableStateOf(false) }
             var showServerDialog: Boolean by rememberSaveable { mutableStateOf(false) }
-
-            fun openUserProfile(userId: String, relationship: Relationship, requestId: String?) {
-                selectedUserId = userId
-                selectedRelationship = relationship
-                selectedRequestId = requestId
-            }
 
             val currentUser: AuthUser? by mainViewModel.currentUser.collectAsState()
 
             val pickAvatar = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.PickVisualMedia(),
             ) { uri: Uri? ->
-                // appelé au retour du sélecteur : uri == null si annule
                 if (uri != null) {
                     onAvatarPicked(uri)
                 }
@@ -167,31 +149,37 @@ class MainActivity : ComponentActivity() {
                                 .fillMaxSize(),
                             containerColor = Color.Transparent,
                             contentWindowInsets = WindowInsets.safeDrawing,
+                            bottomBar = {
+                                if (currentUser != null) {
+                                    PlayerBar(
+                                        state = audioPlayer.state,
+                                        onTogglePlayPause = { audioPlayer.togglePlayPause() },
+                                        onSeek = { audioPlayer.seekTo(it) },
+                                        onRetry = { audioPlayer.retry() },
+                                        onClose = { audioPlayer.stop() },
+                                    )
+                                }
+                            },
                         ) { innerPadding ->
                             val deepLink: AuthDeepLink? = mainViewModel.pendingDeepLink
                             val user: AuthUser? = currentUser
                             val email: String? =
                                 signupViewModel.registeredEmail ?: loginViewModel.notVerifiedEmail
                             LaunchedEffect(user) {
+                                // The back stack of the logged-in part is dropped with its branch;
+                                // the ViewModels live with the Activity, so they are reset here.
                                 if (user == null) {
-                                    showLinkedAccounts = false
                                     linkedAccountsViewModel.reset()
-                                    showProfile = false
                                     profileViewModel.reset()
-                                    showEditProfile = false
                                     editProfileViewModel.reset()
-                                    showUserSearch = false
                                     userSearchViewModel.reset()
                                     userProfileViewModel.reset()
-                                    selectedUserId = null
-                                    selectedRelationship = null
-                                    selectedRequestId = null
-                                    showFriends = false
                                     friendsViewModel.reset()
+                                    audioPlayer.stop()
+                                    realtimeClient.reset()
                                 }
                             }
                             if (deepLink is AuthDeepLink.VerifyEmail) {
-                                // Lance la vérification une seule fois pour ce lien, pas à chaque recomposition
                                 LaunchedEffect(deepLink) {
                                     confirmEmailViewModel.verifyEmail(deepLink.tokenHash)
                                 }
@@ -222,7 +210,7 @@ class MainActivity : ComponentActivity() {
                                             p
                                         )
                                     },
-                                    // Le token vient du lien : MainActivity le connaît, l'écran n'a pas besoin de le voir
+
                                     onSubmitClick = { resetPasswordViewModel.submit(deepLink.tokenHash) },
                                     onGoToLoginClick = {
                                         mainViewModel.consumeDeepLink()
@@ -239,171 +227,35 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier.padding(innerPadding),
                                 )
                             } else if (user != null) {
-                                //S'exec a l'arrivée sur homescren. relancé uniquement si la clef (user) change (donc si l'utilisateur change)
                                 LaunchedEffect(user) {
                                     showSignup = false
                                 }
-                                if (showLinkedAccounts) {
-                                    LaunchedEffect(Unit) {
-                                        linkedAccountsViewModel.load()
-                                    }
-                                    BackHandler {
-                                        showLinkedAccounts = false
-                                    }
-                                    LinkedAccountsScreen(
-                                        state = linkedAccountsViewModel.state,
-                                        onRetryClick = { linkedAccountsViewModel.load() },
-                                        onLinkGoogleClick = {
-                                            lifecycleScope.launch {
-                                                val res: GoogleCredentialResult =
-                                                    googleCredentialProvider.requestIdToken(this@MainActivity)
-                                                linkedAccountsViewModel.linkGoogle(res)
-                                            }
-                                        },
-                                        onUnlinkGoogleClick = { linkedAccountsViewModel.unlinkGoogle() },
-                                        onBackClick = { showLinkedAccounts = false },
-                                        modifier = Modifier.padding(innerPadding)
-                                    )
-                                } else if (showEditProfile) {
-                                    val editState: EditProfileState = editProfileViewModel.state
 
-                                    LaunchedEffect(editState.saved) {
-                                        if (editState.saved) {
-                                            showEditProfile = false
-                                            editProfileViewModel.reset()
-                                            profileViewModel.load()
-                                        }
-                                    }
-                                    BackHandler { showEditProfile = false }
-
-                                    EditProfileScreen(
-                                        state = editState,
-                                        onUsernameChange = {
-                                            editProfileViewModel.onUsernameChange(
-                                                it
-                                            )
-                                        },
-                                        onBioChange = { editProfileViewModel.onBioChange(it) },
-                                        onGenreToggle = { editProfileViewModel.onGenreToggle(it) },
-                                        onFullNameChange = {
-                                            editProfileViewModel.onFullNameChange(
-                                                it
-                                            )
-                                        },
-                                        onBirthDateChange = {
-                                            editProfileViewModel.onBirthDateChange(
-                                                it
-                                            )
-                                        },
-                                        onSaveClick = { editProfileViewModel.save() },
-                                        onCancelClick = { showEditProfile = false },
-                                        modifier = Modifier.padding(innerPadding),
-                                    )
-                                } else if (selectedUserId != null) {
-                                    val userId: String = selectedUserId!!
-                                    LaunchedEffect(userId) {
-                                        userProfileViewModel.load(
-                                            userId,
-                                            selectedRelationship ?: Relationship.NONE,
-                                            selectedRequestId,
+                                AppNavHost(
+                                    user = user,
+                                    profileViewModel = profileViewModel,
+                                    editProfileViewModel = editProfileViewModel,
+                                    linkedAccountsViewModel = linkedAccountsViewModel,
+                                    friendsViewModel = friendsViewModel,
+                                    userSearchViewModel = userSearchViewModel,
+                                    userProfileViewModel = userProfileViewModel,
+                                    searchTracksViewModel = searchTracksViewModel,
+                                    audioPlayer = audioPlayer,
+                                    onLogoutClick = { mainViewModel.logout() },
+                                    onChangeAvatarClick = {
+                                        pickAvatar.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                         )
-                                    }
-                                    BackHandler { selectedUserId = null }
-                                    UserProfileScreen(
-                                        state = userProfileViewModel.state,
-                                        onRetryClick = {
-                                            userProfileViewModel.load(
-                                                userId,
-                                                selectedRelationship ?: Relationship.NONE,
-                                                selectedRequestId,
-                                            )
-                                        },
-                                        onBackClick = { selectedUserId = null },
-                                        onAddClick = { userProfileViewModel.sendRequest() },
-                                        onAcceptClick = { userProfileViewModel.acceptRequest() },
-                                        onDeclineClick = { userProfileViewModel.deleteRequest() },
-                                        onCancelClick = { userProfileViewModel.deleteRequest() },
-                                        onRemoveClick = { userProfileViewModel.removeFriend() },
-                                        modifier = Modifier.padding(innerPadding),
-                                    )
-                                } else if (showFriends) {
-                                    // Relancé à chaque arrivée sur l'écran (y compris au retour d'un profil)
-                                    LaunchedEffect(Unit) { friendsViewModel.load() }
-                                    BackHandler { showFriends = false }
-                                    FriendsScreen(
-                                        state = friendsViewModel.state,
-                                        onTabSelected = { friendsViewModel.onTabSelected(it) },
-                                        onRefreshClick = { friendsViewModel.load() },
-                                        onFriendClick = { f: Friend ->
-                                            openUserProfile(f.user.id, Relationship.FRIEND, null)
-                                        },
-                                        onRemoveFriendClick = { f: Friend -> friendsViewModel.removeFriend(f.user.id) },
-                                        onReceivedRequestClick = { r: FriendRequest ->
-                                            openUserProfile(r.user.id, Relationship.REQUEST_RECEIVED, r.id)
-                                        },
-                                        onSentRequestClick = { r: FriendRequest ->
-                                            openUserProfile(r.user.id, Relationship.REQUEST_SENT, r.id)
-                                        },
-                                        onAcceptClick = { r: FriendRequest -> friendsViewModel.acceptRequest(r.id) },
-                                        onDeclineClick = { r: FriendRequest -> friendsViewModel.deleteRequest(r.id) },
-                                        onCancelClick = { r: FriendRequest -> friendsViewModel.deleteRequest(r.id) },
-                                        onBackClick = { showFriends = false },
-                                        modifier = Modifier.padding(innerPadding),
-                                    )
-                                } else if (showUserSearch) {
-                                    LaunchedEffect(Unit) { userSearchViewModel.refresh() }
-                                    BackHandler { showUserSearch = false }
-                                    UserSearchScreen(
-                                        state = userSearchViewModel.state,
-                                        onQueryChange = { userSearchViewModel.onQueryChange(it) },
-                                        onSearchClick = { userSearchViewModel.search() },
-                                        onUserClick = { user ->
-                                            openUserProfile(user.id, user.relationship, user.requestId)
-                                        },
-                                        onBackClick = { showUserSearch = false },
-                                        modifier = Modifier.padding(innerPadding),
-                                    )
-                                } else if (showProfile) {
-                                    LaunchedEffect(Unit) {
-                                        profileViewModel.load()
-                                    }
-                                    BackHandler {
-                                        showProfile = false
-                                    }
-                                    ProfileScreen(
-                                        state = profileViewModel.state,
-                                        onRetryClick = { profileViewModel.load() },
-                                        onEditClick = {
-                                            val current = profileViewModel.state
-                                            if (current is ProfileState.Loaded) {
-                                                editProfileViewModel.start(current.profile)
-                                                showEditProfile = true
-                                            }
-                                        },
-                                        onBackClick = { showProfile = false },
-                                        onChangeAvatarClick = {
-                                            pickAvatar.launch(
-                                                PickVisualMediaRequest(
-                                                    ActivityResultContracts.PickVisualMedia.ImageOnly
-                                                )
-                                            )
-                                        },
-                                        onDeleteAvatarClick = { profileViewModel.deleteAvatar() },
-                                        modifier = Modifier.padding(innerPadding)
-                                    )
-                                } else {
-                                    HomeScreen(
-                                        user = user,
-                                        onLogoutClick = {
-                                            mainViewModel.logout()
-                                        },
-                                        onLinkedAccountsClick = { showLinkedAccounts = true },
-                                        onProfileClick = { showProfile = true },
-                                        onUserSearchClick = { showUserSearch = true },
-                                        onFriendsClick = { showFriends = true },
-                                        modifier = Modifier.padding(innerPadding),
-                                    )
-                                }
+                                    },
+                                    onLinkGoogleClick = {
+                                        lifecycleScope.launch {
+                                            val res: GoogleCredentialResult =
+                                                googleCredentialProvider.requestIdToken(this@MainActivity)
+                                            linkedAccountsViewModel.linkGoogle(res)
+                                        }
+                                    },
+                                    modifier = Modifier.padding(innerPadding),
+                                )
                             } else if (email != null) {
                                 VerifyEmailScreen(
                                     email = email,
@@ -484,7 +336,6 @@ class MainActivity : ComponentActivity() {
                                     ServerAddressDialog(
                                         currentUrl = serverSettingsViewModel.currentUrl,
                                         isInvalid = serverSettingsViewModel.isInvalid,
-                                        // La fenêtre ne se ferme que si l'adresse est valide et enregistrée
                                         onSave = { input: String ->
                                             if (serverSettingsViewModel.save(input)) showServerDialog = false
                                         },
@@ -499,11 +350,6 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
-//                        HealthScreen(
-//                            state = healthViewModel.state,
-//                            onRetryClick = { healthViewModel.checkHealth()},
-//                            modifier = Modifier.padding(innerPadding),
-//                        )
                         }
                     }
                 }
