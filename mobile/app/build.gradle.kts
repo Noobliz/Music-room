@@ -7,8 +7,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version "2.2.10"
 }
 
-// .env lu sur le pc au moment de la compilation
-
 val envFile: File = rootProject.projectDir.parentFile.resolve(".env")
 if (!envFile.exists()) {
     error("Fichier .env introuvable (${envFile.path}). Copier .env.example en .env à la racine du repo.")
@@ -138,6 +136,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

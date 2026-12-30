@@ -4,7 +4,7 @@ SHELL := /bin/sh
 .PHONY: help banner install backend mobile clean fclean re \
         backend-setup backend-start backend-stop backend-reset backend-test backend-studio backend-mail \
         backend-catalog catalog \
-        mobile-start mobile-stop mobile-reset mobile-reverse reverse \
+        mobile-build mobile-start mobile-stop mobile-reset mobile-reverse reverse start stop reset \
         env-sync doc ensure-env
 .SILENT:
 
@@ -12,6 +12,7 @@ BACKEND_DIR := backend
 MOBILE_DIR := mobile
 PROJECT_NAME := music-room
 MOBILE_APP_ID := com.example.music_room
+MOBILE_ACTIVITY := $(MOBILE_APP_ID)/com.example.musicroom.MainActivity
 ENV_FILE := .env
 SUPABASE_API_PORT := $(or $(shell grep -m1 '^SUPABASE_API_PORT=' $(ENV_FILE) 2>/dev/null | cut -d= -f2),54321)
 
@@ -136,9 +137,15 @@ backend-catalog:
 	cd "$(BACKEND_DIR)" && sh scripts/with-secret-key.sh pnpm --silent catalog:import
 
 setup: backend-setup
+ifneq (,$(filter mobile,$(MAKECMDGOALS)))
+start: mobile-start
+stop: mobile-stop
+reset: mobile-reset
+else
 start: backend-start
 stop: backend-stop
 reset: backend-reset
+endif
 test: backend-test
 studio: backend-studio
 mail: backend-mail
@@ -146,6 +153,9 @@ catalog: backend-catalog
 reverse: mobile-reverse
 
 mobile: banner
+ifeq ($(MAKECMDGOALS),mobile)
+mobile: mobile-build
+endif
 
 mobile-build:
 	$(call run,Building mobile debug APK,cd "$(MOBILE_DIR)" && ./gradlew assembleDebug)
@@ -153,7 +163,7 @@ mobile-build:
 mobile-start:
 	$(call run,Building and installing on device,cd "$(MOBILE_DIR)" && ./gradlew installDebug)
 	printf "\n  [ APP ] Launching on device\n\n"
-	adb shell am start -n "$(MOBILE_APP_ID)/.MainActivity"
+	adb shell am start -n "$(MOBILE_ACTIVITY)"
 
 mobile-reverse:
 	$(call run,Forwarding device port $(SUPABASE_API_PORT) to local Supabase,adb reverse tcp:$(SUPABASE_API_PORT) tcp:$(SUPABASE_API_PORT))
@@ -165,7 +175,7 @@ mobile-reset:
 	$(call run,Cleaning mobile build,cd "$(MOBILE_DIR)" && ./gradlew clean)
 	$(call run,Rebuilding and installing on device,cd "$(MOBILE_DIR)" && ./gradlew installDebug)
 	printf "\n  [ APP ] Launching on device\n\n"
-	adb shell am start -n "$(MOBILE_APP_ID)/.MainActivity"
+	adb shell am start -n "$(MOBILE_ACTIVITY)"
 
 env: banner
 

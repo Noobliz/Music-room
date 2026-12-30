@@ -25,8 +25,9 @@ data class SpacesState(
             val total: Int,
             val loadingMore: Boolean = false,
             val loadMoreError: AuthError? = null,
+            val nextOffset: Int = spaces.size,
         ) : PublicSpaces {
-            val hasMore: Boolean get() = spaces.size < total
+            val hasMore: Boolean get() = nextOffset < total
         }
         data class Failed(val error: AuthError) : PublicSpaces
     }

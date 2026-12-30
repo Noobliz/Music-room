@@ -1,6 +1,8 @@
 package com.example.musicroom.feature.profile.ui
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.lifecycle.withResumed
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -19,29 +21,29 @@ fun NavGraphBuilder.profileDestinations(
         ProfileScreen(
             state = profileViewModel.state,
             onRetryClick = { profileViewModel.load() },
-            onEditClick = {
+            onEditClick = dropUnlessResumed {
                 val current = profileViewModel.state
                 if (current is ProfileState.Loaded) {
                     editProfileViewModel.start(current.profile)
-                    navController.navigate(EditProfileRoute)
+                    navController.navigate(EditProfileRoute) { launchSingleTop = true }
                 }
             },
-            onBackClick = { navController.navigateUp() },
+            onBackClick = dropUnlessResumed { navController.navigateUp() },
             onChangeAvatarClick = onChangeAvatarClick,
             onDeleteAvatarClick = { profileViewModel.deleteAvatar() },
         )
     }
-    composable<EditProfileRoute> {
+    composable<EditProfileRoute> { entry ->
         val editState = editProfileViewModel.state
         LaunchedEffect(editState.saved) {
-            if (editState.saved) {
+            if (editState.saved) entry.withResumed {
                 editProfileViewModel.reset()
                 navController.navigateUp()
             }
         }
         EditProfileScreen(
             state = editState,
-            onCancelClick = { navController.navigateUp() },
+            onCancelClick = dropUnlessResumed { navController.navigateUp() },
             onUsernameChange = { editProfileViewModel.onUsernameChange(it) },
             onBioChange = { editProfileViewModel.onBioChange(it) },
             onGenreToggle = { editProfileViewModel.onGenreToggle(it) },

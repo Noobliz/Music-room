@@ -16,9 +16,10 @@ data class SearchTracksState(
         data class Loaded(val query: String?,
                           val tracks: List<Track>,
                           val total: Int,
-                          val loadMore: LoadMoreState = LoadMoreState.Idle
+                          val loadMore: LoadMoreState = LoadMoreState.Idle,
+                          val nextOffset: Int = tracks.size,
         ): SearchResult {
-            val hasMore: Boolean get() = tracks.size < total
+            val hasMore: Boolean get() = nextOffset < total
         }
         data class Failed(val error: AuthError): SearchResult
 

@@ -23,6 +23,14 @@ import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import java.util.concurrent.TimeUnit
 
+// Like BaseUrlInterceptor, only use the configured origin. The socket lives at the root.
+internal fun realtimeUrl(base: HttpUrl): HttpUrl = HttpUrl.Builder()
+    .scheme(base.scheme)
+    .host(base.host)
+    .port(base.port)
+    .addPathSegment("realtime")
+    .build()
+
 // One WebSocket for the whole app, opened only while at least one
 // space is open. Created once in MusicRoomApp, like AudioPlayer.
 // Everything runs on the main thread: OkHttp calls the listener on its own threads,
@@ -96,8 +104,7 @@ class RealtimeClient(
         if (webSocket != null) return
         retryJob?.cancel()      // subscribe() during the wait: connect now
         retryJob = null
-        val url: HttpUrl = serverConfig.baseUrl.resolve("realtime") ?: return
-        val request: Request = Request.Builder().url(url).build()
+        val request = Request.Builder().url(realtimeUrl(serverConfig.baseUrl)).build()
         webSocket = socketClient.newWebSocket(request, listener)
     }
 

@@ -1,7 +1,15 @@
 package com.example.musicroom.core.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreOwner
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -18,12 +26,18 @@ import com.example.musicroom.feature.profile.ui.EditProfileViewModel
 import com.example.musicroom.feature.profile.ui.ProfileViewModel
 import com.example.musicroom.feature.profile.ui.profileDestinations
 import com.example.musicroom.feature.spaces.ui.spacesDestinations
-import com.example.musicroom.feature.tracks.ui.SearchTracksViewModel
 import com.example.musicroom.feature.tracks.ui.catalogDestination
 
-// The logged-in part of the app. Called only while a user is logged in:
-// on logout it leaves the composition and its back stack is dropped with it.
-// Each feature adds its own destinations (fun NavGraphBuilder.xxx in feature/*/ui/*Navigation.kt).
+@Composable
+internal fun NavController.singleTopClick(route: Any): () -> Unit =
+    dropUnlessResumed { navigate(route) { launchSingleTop = true } }
+
+internal fun NavController.navigateFrom(source: NavBackStackEntry, route: Any) {
+    if (source === currentBackStackEntry && source.lifecycle.currentState == Lifecycle.State.RESUMED) {
+        navigate(route)
+    }
+}
+
 @Composable
 fun AppNavHost(
     user: AuthUser,
@@ -33,35 +47,36 @@ fun AppNavHost(
     friendsViewModel: FriendsViewModel,
     userSearchViewModel: UserSearchViewModel,
     userProfileViewModel: UserProfileViewModel,
-    searchTracksViewModel: SearchTracksViewModel,
     audioPlayer: AudioPlayer,
     onLogoutClick: () -> Unit,
     onChangeAvatarClick: () -> Unit,
     onLinkGoogleClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val navController = rememberNavController()
-    NavHost(
-        navController = navController,
-        startDestination = HomeRoute,
-        modifier = modifier,
-    ) {
-        composable<HomeRoute> {
-            HomeScreen(
-                user = user,
-                onLogoutClick = onLogoutClick,
-                onProfileClick = { navController.navigate(ProfileRoute) },
-                onFriendsClick = { navController.navigate(FriendsRoute) },
-                onCatalogClick = { navController.navigate(CatalogRoute) },
-                onSpacesClick = { navController.navigate(SpacesRoute) },
-                onLinkedAccountsClick = { navController.navigate(LinkedAccountsRoute) },
-                onUserSearchClick = { navController.navigate(UserSearchRoute) },
-            )
+    key(user.id) {
+        // Keep the stack across rotations, but clear all its ViewModels when the session leaves.
+        val sessionOwner = rememberViewModelStoreOwner()
+        val navController = rememberNavController()
+        CompositionLocalProvider(LocalViewModelStoreOwner provides sessionOwner) {
+            NavHost(navController, startDestination = HomeRoute, modifier = modifier) {
+                composable<HomeRoute> {
+                    HomeScreen(
+                        user = user,
+                        onLogoutClick = dropUnlessResumed { onLogoutClick() },
+                        onProfileClick = navController.singleTopClick(ProfileRoute),
+                        onFriendsClick = navController.singleTopClick(FriendsRoute),
+                        onCatalogClick = navController.singleTopClick(CatalogRoute),
+                        onSpacesClick = navController.singleTopClick(SpacesRoute),
+                        onLinkedAccountsClick = navController.singleTopClick(LinkedAccountsRoute),
+                        onUserSearchClick = navController.singleTopClick(UserSearchRoute),
+                    )
+                }
+                profileDestinations(navController, profileViewModel, editProfileViewModel, onChangeAvatarClick)
+                linkedAccountsDestination(navController, linkedAccountsViewModel, onLinkGoogleClick)
+                friendsDestinations(navController, friendsViewModel, userSearchViewModel, userProfileViewModel)
+                catalogDestination(navController, sessionOwner, onTrackClick = { audioPlayer.play(it) })
+                spacesDestinations(navController)
+            }
         }
-        profileDestinations(navController, profileViewModel, editProfileViewModel, onChangeAvatarClick)
-        linkedAccountsDestination(navController, linkedAccountsViewModel, onLinkGoogleClick)
-        friendsDestinations(navController, friendsViewModel, userSearchViewModel, userProfileViewModel)
-        catalogDestination(navController, searchTracksViewModel, onTrackClick = { audioPlayer.play(it) })
-        spacesDestinations(navController)
     }
 }

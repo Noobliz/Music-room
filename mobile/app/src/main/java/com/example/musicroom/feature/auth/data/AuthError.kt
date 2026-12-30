@@ -1,9 +1,5 @@
 package com.example.musicroom.feature.auth.data
 
-//Network: in case of timeout
-// Unknown: everything unexpected
-// data object = singleton, une seule  instance pour un transport d'infos qui ne changent pas
-// data class = peut avoir plusieurs instances (ex Unknown(500), Unknown(501) etc.)
 sealed interface AuthError {
     data object EmailNotVerified : AuthError
     data object InvalidOrExpiredLink : AuthError
@@ -32,7 +28,7 @@ sealed interface AuthError {
 
     data object UnsupportedMediaType: AuthError
 
-    // Amis (ticket 006)
+    // Friends
     data object CannotFriendSelf : AuthError
 
     data object AlreadyFriends : AuthError
@@ -43,7 +39,7 @@ sealed interface AuthError {
 
     data object FriendNotFound : AuthError
 
-    // Espaces (ticket 007)
+    // Spaces
     data object SpaceNotFound : AuthError
 
     data object SpaceActionForbidden : AuthError

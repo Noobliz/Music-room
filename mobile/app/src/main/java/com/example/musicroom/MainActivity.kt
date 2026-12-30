@@ -53,8 +53,6 @@ import com.example.musicroom.feature.friends.ui.FriendsViewModel
 import com.example.musicroom.core.player.AudioPlayer
 import com.example.musicroom.core.player.PlayerBar
 import com.example.musicroom.core.realtime.RealtimeClient
-import com.example.musicroom.core.realtime.RealtimeEvent
-import com.example.musicroom.feature.tracks.ui.SearchTracksViewModel
 import com.example.musicroom.feature.friends.ui.UserProfileViewModel
 import com.example.musicroom.feature.friends.ui.UserSearchViewModel
 import com.example.musicroom.feature.profile.ui.EditProfileViewModel
@@ -88,8 +86,6 @@ class MainActivity : ComponentActivity() {
     private val userProfileViewModel: UserProfileViewModel by viewModels { UserProfileViewModel.Factory }
 
     private val friendsViewModel: FriendsViewModel by viewModels { FriendsViewModel.Factory }
-
-    private val searchTracksViewModel: SearchTracksViewModel by viewModels { SearchTracksViewModel.Factory }
 
     private val audioPlayer: AudioPlayer by lazy { (application as MusicRoomApp).audioPlayer }
 
@@ -166,8 +162,7 @@ class MainActivity : ComponentActivity() {
                             val email: String? =
                                 signupViewModel.registeredEmail ?: loginViewModel.notVerifiedEmail
                             LaunchedEffect(user) {
-                                // The back stack of the logged-in part is dropped with its branch;
-                                // the ViewModels live with the Activity, so they are reset here.
+                                // Activity-scoped ViewModels and application services outlive the session.
                                 if (user == null) {
                                     linkedAccountsViewModel.reset()
                                     profileViewModel.reset()
@@ -239,7 +234,6 @@ class MainActivity : ComponentActivity() {
                                     friendsViewModel = friendsViewModel,
                                     userSearchViewModel = userSearchViewModel,
                                     userProfileViewModel = userProfileViewModel,
-                                    searchTracksViewModel = searchTracksViewModel,
                                     audioPlayer = audioPlayer,
                                     onLogoutClick = { mainViewModel.logout() },
                                     onChangeAvatarClick = {
