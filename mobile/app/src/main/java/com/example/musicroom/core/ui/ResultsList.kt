@@ -36,6 +36,13 @@ internal fun rememberResultClicks(): ResultClicks {
     return remember(timeout) { ResultClicks(timeout) }
 }
 
+// Keep searches independent of row taps, even when the response arrives between taps.
+@Composable
+internal fun guardedSearchClick(query: String, onSearch: () -> Unit): () -> Unit {
+    val clicks = rememberResultClicks()
+    return { clicks.run(query.trim(), onSearch) }
+}
+
 @Composable
 internal fun ResultsList(
     modifier: Modifier = Modifier,

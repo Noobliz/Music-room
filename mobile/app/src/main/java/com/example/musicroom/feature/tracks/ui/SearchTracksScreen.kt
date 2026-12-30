@@ -29,6 +29,7 @@ import com.example.musicroom.core.ui.ErrorBanner
 import com.example.musicroom.core.ui.PrimaryButton
 import com.example.musicroom.core.ui.ResultsList
 import com.example.musicroom.core.ui.ScreenHeader
+import com.example.musicroom.core.ui.guardedSearchClick
 import com.example.musicroom.core.ui.rememberResultClicks
 import com.example.musicroom.feature.auth.data.AuthError
 import com.example.musicroom.feature.auth.ui.toMessage
@@ -48,6 +49,7 @@ fun SearchTracksScreen(
     modifier: Modifier = Modifier,
 ) {
     val clicks = rememberResultClicks()
+    val search = guardedSearchClick(state.query, onSearchClick)
     ResultsList(modifier, controls = {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             ScreenHeader(title = "Catalogue", onBackClick = onBackClick)
@@ -58,7 +60,7 @@ fun SearchTracksScreen(
             )
             PrimaryButton(
                 text = "Rechercher",
-                onClick = onSearchClick,
+                onClick = search,
                 loading = state.result is SearchResult.FirstLoading,
             )
         }

@@ -30,6 +30,7 @@ import com.example.musicroom.core.ui.ErrorBanner
 import com.example.musicroom.core.ui.PrimaryButton
 import com.example.musicroom.core.ui.ResultsList
 import com.example.musicroom.core.ui.ScreenHeader
+import com.example.musicroom.core.ui.guardedSearchClick
 import com.example.musicroom.core.ui.rememberResultClicks
 import com.example.musicroom.feature.auth.data.AuthError
 import com.example.musicroom.feature.auth.ui.toMessage
@@ -57,8 +58,9 @@ fun SpacesScreen(
     modifier: Modifier = Modifier,
 ) {
     val clicks = rememberResultClicks()
+    val search = guardedSearchClick(state.query, onSearchClick)
     ResultsList(modifier, listKey = state.tab, controls = {
-        SpaceControls(state, onTabSelected, onQueryChange, onSearchClick, onRefreshClick, onCreateClick, onBackClick)
+        SpaceControls(state, onTabSelected, onQueryChange, search, onRefreshClick, onCreateClick, onBackClick)
     }) {
         when (state.tab) {
             SpacesTab.PUBLIC -> publicSpaces(

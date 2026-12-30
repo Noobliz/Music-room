@@ -1,9 +1,17 @@
 package com.example.musicroom.core.navigation
 
+import android.view.ViewConfiguration
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -38,6 +46,34 @@ internal fun NavController.navigateFrom(source: NavBackStackEntry, route: Any) {
     }
 }
 
+// A second tap can hit a row or text field underneath the button that opened the screen.
+@Composable
+private fun Modifier.preventTapThrough(navController: NavController): Modifier {
+    val slop = ViewConfiguration.get(LocalContext.current).scaledDoubleTapSlop
+    return pointerInput(navController, slop) {
+        var lastEntry: NavBackStackEntry? = null
+        var lastPosition = Offset.Zero
+        var lastUpTime = 0L
+        awaitEachGesture {
+            val down = awaitFirstDown(pass = PointerEventPass.Initial)
+            val entry = navController.currentBackStackEntry
+            if (
+                lastEntry != null && lastEntry !== entry &&
+                down.uptimeMillis - lastUpTime <= viewConfiguration.doubleTapTimeoutMillis &&
+                (down.position - lastPosition).getDistance() <= slop
+            ) {
+                down.consume()
+                waitForUpOrCancellation(PointerEventPass.Initial)?.consume()
+                return@awaitEachGesture
+            }
+            val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
+            lastEntry = entry
+            lastPosition = down.position
+            lastUpTime = up.uptimeMillis
+        }
+    }
+}
+
 @Composable
 fun AppNavHost(
     user: AuthUser,
@@ -58,7 +94,11 @@ fun AppNavHost(
         val sessionOwner = rememberViewModelStoreOwner()
         val navController = rememberNavController()
         CompositionLocalProvider(LocalViewModelStoreOwner provides sessionOwner) {
-            NavHost(navController, startDestination = HomeRoute, modifier = modifier) {
+            NavHost(
+                navController = navController,
+                startDestination = HomeRoute,
+                modifier = modifier.preventTapThrough(navController),
+            ) {
                 composable<HomeRoute> {
                     HomeScreen(
                         user = user,
