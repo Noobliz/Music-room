@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.musicroom.MusicRoomApp
+import com.example.musicroom.core.ui.appendNew
 import com.example.musicroom.feature.auth.data.AuthResult
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import com.example.musicroom.feature.tracks.data.TrackPage
@@ -42,14 +43,15 @@ class SearchTracksViewModel(
             state = when (res) {
                 is AuthResult.Success -> {
                     val page = res.data
-                    if (page.total == 0) {
+                    if (page.items.isEmpty()) {
                         state.copy(result = SearchTracksState.SearchResult.NoResult)
                     } else {
                         state.copy(
                             result = SearchTracksState.SearchResult.Loaded(
                                 query = query,
-                                tracks = page.items,
+                                tracks = page.items.distinctBy { it.id },
                                 total = page.total,
+                                nextOffset = page.items.size,
                             )
                         )
                     }
@@ -76,13 +78,15 @@ class SearchTracksViewModel(
             val res = repository.getTracks(
                 current.query,
                 PAGE_SIZE,
-                offset = current.tracks.size,
+                offset = current.nextOffset,
             )
             state = when (res) {
                 is AuthResult.Success -> state.copy(
                     result = current.copy(
-                        tracks = current.tracks + res.data.items,
+                        tracks = current.tracks.appendNew(res.data.items) { it.id },
                         total = res.data.total,
+                        nextOffset = if (res.data.items.isEmpty()) res.data.total
+                            else current.nextOffset + res.data.items.size,
                         loadMore = SearchTracksState.LoadMoreState.Idle,
                     )
                 )

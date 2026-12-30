@@ -13,20 +13,20 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.musicroom.feature.auth.data.AuthDeepLink
 import com.example.musicroom.feature.auth.data.AuthRepository
 import com.example.musicroom.feature.auth.data.AuthUser
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 class MainViewModel(private val repository: AuthRepository) : ViewModel() {
     val currentUser: StateFlow<AuthUser?> = repository.currentUser
-
+    private var logoutJob: Job? = null
 
     var pendingDeepLink: AuthDeepLink? by mutableStateOf<AuthDeepLink?>(null)
         private set
-    fun logout() {
-        viewModelScope.launch {
-            repository.logout()
 
-        }
+    fun logout() {
+        if (logoutJob?.isActive == true || currentUser.value == null) return
+        logoutJob = viewModelScope.launch { repository.logout() }
     }
 
     fun onDeepLink(link: AuthDeepLink?){

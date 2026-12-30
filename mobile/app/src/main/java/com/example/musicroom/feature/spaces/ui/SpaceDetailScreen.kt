@@ -3,6 +3,7 @@ package com.example.musicroom.feature.spaces.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -57,36 +59,34 @@ fun SpaceDetailScreen(
     // Confirmation window
     var confirmDelete: Boolean by rememberSaveable { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val space: LoadState<Space> = state.space
-        ScreenHeader(title = (space as? LoadState.Loaded)?.data?.name, onBackClick = onBackClick)
+        item { ScreenHeader(title = (space as? LoadState.Loaded)?.data?.name, onBackClick = onBackClick) }
 
         when (space) {
-            LoadState.Loading -> CenteredLoader()
-            is LoadState.Failed -> RetryError(space.error, onRetryClick)
+            LoadState.Loading -> item { CenteredLoader() }
+            is LoadState.Failed -> item { RetryError(space.error, onRetryClick) }
             is LoadState.Loaded -> {
-                SpaceInfo(space.data)
+                item { SpaceInfo(space.data) }
                 val actionError: AuthError? = state.actionError
                 if (actionError != null) {
-                    ErrorBanner(message = actionError.toMessage())
+                    item { ErrorBanner(message = actionError.toMessage()) }
                 }
                 val invitations: LoadState<List<SpaceInvitation>>? = state.invitations
                 if (invitations != null) {
-                    InvitationsSection(
+                    invitationsSection(
                         invitations = invitations,
                         busyUserIds = state.busyUserIds,
                         onInviteClick = onInviteClick,
                         onRemoveInvitation = onRemoveInvitation,
                         onRetryClick = onRetryClick,
-                        modifier = Modifier.weight(1f),
                     )
                 }
-                if (space.data.myRole == SpaceRole.OWNER) {
+                if (space.data.myRole == SpaceRole.OWNER) item {
                     OutlinedButton(
                         onClick = { confirmDelete = true },
                         enabled = !state.deleting,
@@ -152,42 +152,43 @@ private fun SpaceInfo(space: Space) {
     }
 }
 
-@Composable
-private fun InvitationsSection(
+private fun LazyListScope.invitationsSection(
     invitations: LoadState<List<SpaceInvitation>>,
     busyUserIds: Set<String>,
     onInviteClick: () -> Unit,
     onRemoveInvitation: (String) -> Unit,
     onRetryClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    item {
         Text(
             text = "Invités",
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(top = 12.dp),
         )
-        PrimaryButton(text = "Inviter un ami", onClick = onInviteClick)
-        when (invitations) {
-            LoadState.Loading -> CenteredLoader()
-            is LoadState.Failed -> RetryError(invitations.error, onRetryClick)
-            is LoadState.Loaded -> {
-                if (invitations.data.isEmpty()) {
-                    HintText("Personne n'est encore invité.")
-                } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        items(invitations.data, key = { it.user.id }) { invitation: SpaceInvitation ->
-                            UserRow(
-                                user = invitation.user,
-                                subtitle = "Invité le ${formatDate(invitation.invitedAt)}",
-                                busy = invitation.user.id in busyUserIds,
-                                actionText = "Retirer",
-                                onAction = { onRemoveInvitation(invitation.user.id) },
-                            )
-                        }
-                    }
-                }
+    }
+    item {
+        PrimaryButton(
+            text = "Inviter un ami",
+            onClick = onInviteClick,
+            enabled = invitations is LoadState.Loaded,
+        )
+    }
+    when (invitations) {
+        LoadState.Loading -> item { CenteredLoader() }
+        is LoadState.Failed -> item { RetryError(invitations.error, onRetryClick) }
+        is LoadState.Loaded -> {
+            if (invitations.data.isEmpty()) {
+                item { HintText("Personne n'est encore invité.") }
+            }
+            items(invitations.data, key = { it.user.id }) { invitation ->
+                UserRow(
+                    user = invitation.user,
+                    subtitle = "Invité le ${formatDate(invitation.invitedAt)}",
+                    busy = invitation.user.id in busyUserIds,
+                    actionText = "Retirer",
+                    onAction = { onRemoveInvitation(invitation.user.id) },
+                )
             }
         }
     }

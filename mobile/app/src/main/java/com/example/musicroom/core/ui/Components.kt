@@ -26,7 +26,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
-/** Fond en dégradé (du bleu glacier vers la neige), à appliquer sur le conteneur racine. */
+/** Apply the background gradient to the root container. */
 @Composable
 fun Modifier.gradientBackground(): Modifier =
     this.background(
@@ -38,7 +38,6 @@ fun Modifier.gradientBackground(): Modifier =
         )
     )
 
-/** Champ de saisie arrondi, avec message d'erreur sous le champ et bouton afficher/masquer pour un mot de passe. */
 @Composable
 fun AppTextField(
     value: String,
@@ -74,16 +73,17 @@ fun AppTextField(
     )
 }
 
-/** Bouton principal pleine largeur. Pendant le chargement, il affiche une roue et ignore les clics. */
 @Composable
 fun PrimaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     loading: Boolean = false,
+    enabled: Boolean = true,
 ) {
     Button(
-        onClick = { if (!loading) onClick() },
+        onClick = onClick,
+        enabled = enabled && !loading,
         shape = MaterialTheme.shapes.medium,
         modifier = modifier
             .fillMaxWidth()
@@ -102,7 +102,7 @@ fun PrimaryButton(
     }
 }
 
-/** Bandeau pour une erreur qui concerne tout le formulaire. */
+/** Displays a form-wide error. */
 @Composable
 fun ErrorBanner(
     message: String,

@@ -1,7 +1,11 @@
 package com.example.musicroom.feature.spaces.ui
 
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.withResumed
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -9,16 +13,13 @@ import androidx.navigation.toRoute
 import com.example.musicroom.core.navigation.CreateSpaceRoute
 import com.example.musicroom.core.navigation.SpaceDetailRoute
 import com.example.musicroom.core.navigation.SpacesRoute
+import com.example.musicroom.core.navigation.navigateFrom
 
-// Unlike the other features, the ViewModels here belong to the back stack entry:
-// viewModel() inside composable<...> creates one for this entry, kept while the entry
-// is in the stack (even under another screen) and destroyed when it is popped.
-// So no reset() on logout, and each opened space has its own SpaceDetailViewModel.
+// Each entry owns its ViewModel until it is popped or AppNavHost clears the session store.
 fun NavGraphBuilder.spacesDestinations(navController: NavController) {
-    composable<SpacesRoute> {
+    composable<SpacesRoute> { entry ->
         val vm: SpacesViewModel = viewModel(factory = SpacesViewModel.Factory)
-        // Every time the list comes back to the top: shows a space just created or left
-        LaunchedEffect(Unit) { vm.load() }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.loadIfNeeded() }
         SpacesScreen(
             state = vm.state,
             onTabSelected = { vm.onTabSelected(it) },
@@ -26,16 +27,22 @@ fun NavGraphBuilder.spacesDestinations(navController: NavController) {
             onSearchClick = { vm.searchPublic() },
             onLoadMorePublic = { vm.loadMorePublic() },
             onRefreshClick = { vm.load() },
-            onCreateClick = { navController.navigate(CreateSpaceRoute) },
-            onSpaceClick = { navController.navigate(SpaceDetailRoute(it.id)) },
-            onBackClick = { navController.navigateUp() },
+            onCreateClick = dropUnlessResumed {
+                vm.refreshOnReturn()
+                navController.navigate(CreateSpaceRoute) { launchSingleTop = true }
+            },
+            onSpaceClick = {
+                vm.refreshOnReturn()
+                navController.navigateFrom(entry, SpaceDetailRoute(it.id))
+            },
+            onBackClick = dropUnlessResumed { navController.navigateUp() },
         )
     }
-    composable<CreateSpaceRoute> {
+    composable<CreateSpaceRoute> { entry ->
         val vm: CreateSpaceViewModel = viewModel(factory = CreateSpaceViewModel.Factory)
         val created = vm.state.created
         LaunchedEffect(created) {
-            if (created != null) {
+            if (created != null) entry.withResumed {
                 // [.., Spaces, CreateSpace] -> [.., Spaces, SpaceDetail]: back from the new space
                 // goes to the list, not to the form again
                 navController.navigate(SpaceDetailRoute(created.id)) {
@@ -51,16 +58,15 @@ fun NavGraphBuilder.spacesDestinations(navController: NavController) {
             onVisibilityChange = { vm.onVisibilityChange(it) },
             onAccessModeChange = { vm.onAccessModeChange(it) },
             onSubmitClick = { vm.submit() },
-            onBackClick = { navController.navigateUp() },
+            onBackClick = dropUnlessResumed { navController.navigateUp() },
         )
     }
     composable<SpaceDetailRoute> { backStackEntry ->
         val route: SpaceDetailRoute = backStackEntry.toRoute()
         val vm: SpaceDetailViewModel = viewModel(factory = SpaceDetailViewModel.Factory)
-        LaunchedEffect(route.spaceId) { vm.load(route.spaceId) }
+        LaunchedEffect(route.spaceId) { vm.loadIfNeeded(route.spaceId) }
         LaunchedEffect(vm.state.deleted) {
-            // Back to the list, which reloads itself (its LaunchedEffect(Unit))
-            if (vm.state.deleted) navController.navigateUp()
+            if (vm.state.deleted) backStackEntry.withResumed { navController.navigateUp() }
         }
         SpaceDetailScreen(
             state = vm.state,
@@ -70,7 +76,7 @@ fun NavGraphBuilder.spacesDestinations(navController: NavController) {
             onCloseInviteDialog = { vm.closeInviteDialog() },
             onRemoveInvitation = { vm.removeInvitation(it) },
             onDeleteClick = { vm.deleteSpace() },
-            onBackClick = { navController.navigateUp() },
+            onBackClick = dropUnlessResumed { navController.navigateUp() },
         )
     }
 }

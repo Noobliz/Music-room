@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,7 +56,7 @@ fun PlayerBar(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 3.dp,
         shadowElevation = 8.dp,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().navigationBarsPadding(),
     ) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(
@@ -198,7 +199,7 @@ private fun PlayerError.toMessage(): String =
         PlayerError.ExoPlayerError -> "Lecture interrompue (connexion perdue ou lien expiré)."
     }
 
-// ── Previews (faites par l'IA)
+// ── Previews
 
 private val previewTrack = Track(
     "1", "Night Owl", "Broke For Free", "Directionless EP", 197_000, null,

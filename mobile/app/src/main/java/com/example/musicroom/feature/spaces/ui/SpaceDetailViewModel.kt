@@ -37,7 +37,9 @@ class SpaceDetailViewModel(
         private set
 
     private var loadJob: Job? = null
+    private var friendsJob: Job? = null
     private var subscribedSpaceId: String? = null
+    private var versionDuringLoad: Int? = null
 
     init {
         viewModelScope.launch {
@@ -46,65 +48,79 @@ class SpaceDetailViewModel(
     }
 
     override fun onCleared() {
-        subscribedSpaceId?.let { id: String -> realtimeClient.unsubscribe(id) }
-        super.onCleared()
+        unsubscribe()
     }
 
-    // "events" is shared by every open space: each branch first drops the events of other spaces.
+    private fun unsubscribe() {
+        subscribedSpaceId?.let { realtimeClient.unsubscribe(it) }
+        subscribedSpaceId = null
+    }
+
+    // The subscription also identifies the space while a reconnect GET is in flight.
     private fun onRealtimeEvent(event: RealtimeEvent) {
-        val current: Space = (state.space as? LoadState.Loaded)?.data ?: return   //not loaded yet
-        val known: Int = current.version
+        val id = subscribedSpaceId ?: return
+        val known = (state.space as? LoadState.Loaded)?.data?.version
         when (event) {
             is RealtimeEvent.Subscribed -> {
-                if (event.spaceId != current.id) return
-                // Changed between our GET and our subscribe: we missed it
-                if (event.version > known) load(current.id)
+                if (event.spaceId != id) return
+                // A reconnect starts a GET and a subscription together. Compare once both arrive.
+                if (state.space == LoadState.Loading) versionDuringLoad = event.version
+                else if (known == null || event.version > known) load(id)
             }
             is RealtimeEvent.SpaceUpdated -> {
-                if (event.space.id != current.id) return
+                if (event.space.id != id) return
                 when {
-                    event.version < known -> Unit                   // late message, we already have newer
-                    event.version > known + 1 -> load(current.id)   // messages were missed
+                    known == null || event.version > known + 1 -> load(id)
+                    event.version < known -> Unit
                     else -> state = state.copy(space = LoadState.Loaded(event.space))
                 }
             }
             is RealtimeEvent.SpaceDeleted -> {
-                if (event.spaceId != current.id) return
-                // Same as our own deletion: the navigation goes back to the list
+                if (event.spaceId != id) return
+                loadJob?.cancel()
+                unsubscribe()
                 state = state.copy(deleted = true)
             }
             is RealtimeEvent.SpaceAccessRevoked -> {
-                if (event.spaceId != current.id) return
-                showAccessLost()
+                if (event.spaceId == id) showAccessLost()
             }
             is RealtimeEvent.ServerError -> {
-                if (event.spaceId != current.id) return
+                if (event.spaceId != id) return
                 // SPACE_NOT_FOUND on our subscribe: access lost between the GET and the subscribe.
                 if (event.serverError.code == "SPACE_NOT_FOUND") showAccessLost()
                 else if (BuildConfig.DEBUG) Log.w(TAG, "Realtime error ${event.serverError.code}")
             }
-            is RealtimeEvent.Reconnected -> {
-                load(current.id)
-            }
+            RealtimeEvent.Reconnected -> load(id)
         }
     }
 
-
     private fun showAccessLost() {
-        state = state.copy(
-            space = LoadState.Failed(AuthError.SpaceNotFound),
-            invitations = null,
-            invitableFriends = null,
-        )
+        loadJob?.cancel()
+        friendsJob?.cancel()
+        unsubscribe()
+        state = SpaceDetailState(space = LoadState.Failed(AuthError.SpaceNotFound))
     }
-    // Full reload from the API (also what we will do after a realtime reconnection)
+
+    fun loadIfNeeded(spaceId: String) {
+        if (loadJob == null) load(spaceId)
+    }
+
     fun load(spaceId: String) {
         loadJob?.cancel()
-        state = state.copy(space = LoadState.Loading, actionError = null)
+        versionDuringLoad = null
+        closeInviteDialog()
+        state = state.copy(space = LoadState.Loading, invitations = null, actionError = null)
         loadJob = viewModelScope.launch {
             when (val res: AuthResult<Space> = spacesRepository.getSpace(spaceId)) {
-                is AuthResult.Failure -> state = state.copy(space = LoadState.Failed(res.error), invitations = null)
+                is AuthResult.Failure -> {
+                    if (res.error == AuthError.SpaceNotFound) showAccessLost()
+                    else state = state.copy(space = LoadState.Failed(res.error))
+                }
                 is AuthResult.Success -> {
+                    if (res.data.version < (versionDuringLoad ?: 0)) {
+                        load(spaceId)
+                        return@launch
+                    }
                     if (subscribedSpaceId == null) {
                         subscribedSpaceId = spaceId
                         realtimeClient.subscribe(spaceId)
@@ -128,10 +144,10 @@ class SpaceDetailViewModel(
     }
 
     fun openInviteDialog() {
+        if (state.invitations !is LoadState.Loaded || state.invitableFriends != null) return
         state = state.copy(invitableFriends = LoadState.Loading, actionError = null)
-        viewModelScope.launch {
+        friendsJob = viewModelScope.launch {
             val res = friendsRepository.getFriends()
-            if (state.invitableFriends == null) return@launch //get out of the coroutine
             state = state.copy(
                 invitableFriends = when (res) {
                     is AuthResult.Success -> {
@@ -145,11 +161,13 @@ class SpaceDetailViewModel(
     }
 
     fun closeInviteDialog() {
+        friendsJob?.cancel()
         state = state.copy(invitableFriends = null)
     }
 
     fun invite(user: FriendUser) {
         val spaceId: String = currentSpaceId() ?: return
+        if (state.invitations !is LoadState.Loaded || user.id in invitedUserIds()) return
         runAction(user.id, call = { spacesRepository.invite(spaceId, user.id) }) { invitation: SpaceInvitation ->
             state = state.copy(
                 // Same order as the API: by username
@@ -163,6 +181,7 @@ class SpaceDetailViewModel(
 
     fun removeInvitation(userId: String) {
         val spaceId: String = currentSpaceId() ?: return
+        if (userId !in invitedUserIds()) return
         runAction(userId, call = { spacesRepository.removeInvitation(spaceId, userId) }) {
             state = state.copy(invitations = state.invitations.mapLoaded { list -> list.filter { it.user.id != userId } })
         }
@@ -170,7 +189,7 @@ class SpaceDetailViewModel(
 
     fun deleteSpace() {
         val spaceId: String = currentSpaceId() ?: return
-        if (state.deleting) return
+        if (state.deleting || state.deleted) return
         state = state.copy(deleting = true, actionError = null)
         viewModelScope.launch {
             val res: AuthResult<Unit> = spacesRepository.deleteSpace(spaceId)
@@ -196,8 +215,11 @@ class SpaceDetailViewModel(
             state = state.copy(busyUserIds = state.busyUserIds - userId)
             when (res) {
                 is AuthResult.Success -> onSuccess(res.data)
-                // e.g. ALREADY_INVITED, SPACE_INVITATION_NOT_FOUND: someone else changed it, reload to see the truth
-                is AuthResult.Failure -> state = state.copy(actionError = res.error)
+                is AuthResult.Failure -> when (res.error) {
+                    AuthError.AlreadyInvited, AuthError.SpaceInvitationNotFound -> currentSpaceId()?.let { load(it) }
+                    AuthError.SpaceNotFound -> showAccessLost()
+                    else -> state = state.copy(actionError = res.error)
+                }
             }
         }
     }

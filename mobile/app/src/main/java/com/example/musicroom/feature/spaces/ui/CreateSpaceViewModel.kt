@@ -45,7 +45,7 @@ class CreateSpaceViewModel(
     }
 
     fun submit() {
-        if (state.submitting) return
+        if (state.submitting || state.created != null) return
         val name: String = state.name.trim()
         if (name.isEmpty()) {
             state = state.copy(nameError = "Le nom est obligatoire.")

@@ -5,11 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +28,10 @@ import androidx.compose.ui.unit.dp
 import com.example.musicroom.core.ui.AppTextField
 import com.example.musicroom.core.ui.ErrorBanner
 import com.example.musicroom.core.ui.PrimaryButton
+import com.example.musicroom.core.ui.ResultsList
 import com.example.musicroom.core.ui.ScreenHeader
+import com.example.musicroom.core.ui.guardedSearchClick
+import com.example.musicroom.core.ui.rememberResultClicks
 import com.example.musicroom.feature.auth.data.AuthError
 import com.example.musicroom.feature.auth.ui.toMessage
 import com.example.musicroom.feature.friends.data.FriendUser
@@ -55,12 +57,46 @@ fun SpacesScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    val clicks = rememberResultClicks()
+    val search = guardedSearchClick(state.query, onSearchClick)
+    ResultsList(modifier, listKey = state.tab, controls = {
+        SpaceControls(state, onTabSelected, onQueryChange, search, onRefreshClick, onCreateClick, onBackClick)
+    }) {
+        when (state.tab) {
+            SpacesTab.PUBLIC -> publicSpaces(
+                state.publicSpaces,
+                onSearchClick = { clicks.run(action = onSearchClick) },
+                onLoadMore = onLoadMorePublic,
+                onRetry = { clicks.run(action = onLoadMorePublic) },
+                onSpaceClick = { space -> clicks.run(space.id) { onSpaceClick(space) } },
+            )
+            SpacesTab.MINE -> spaceListContent(
+                spaces = state.owned,
+                emptyText = "Vous n'avez encore créé aucun espace.",
+                onRetryClick = onRefreshClick,
+                onSpaceClick = onSpaceClick,
+            )
+            SpacesTab.INVITED -> spaceListContent(
+                spaces = state.invited,
+                emptyText = "Personne ne vous a encore invité dans un espace :(",
+                onRetryClick = onRefreshClick,
+                onSpaceClick = onSpaceClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpaceControls(
+    state: SpacesState,
+    onTabSelected: (SpacesTab) -> Unit,
+    onQueryChange: (String) -> Unit,
+    onSearchClick: () -> Unit,
+    onRefreshClick: () -> Unit,
+    onCreateClick: () -> Unit,
+    onBackClick: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ScreenHeader(title = "Espaces", onBackClick = onBackClick, modifier = Modifier.weight(1f))
             TextButton(onClick = onRefreshClick) { Text("Actualiser") }
@@ -85,89 +121,64 @@ fun SpacesScreen(
             )
         }
 
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when (state.tab) {
-                SpacesTab.PUBLIC -> PublicTab(state, onQueryChange, onSearchClick, onLoadMorePublic, onSpaceClick)
-                SpacesTab.MINE -> SpaceListContent(
-                    spaces = state.owned,
-                    emptyText = "Vous n'avez encore créé aucun espace.",
-                    onRetryClick = onRefreshClick,
-                    onSpaceClick = onSpaceClick,
+        if (state.tab == SpacesTab.PUBLIC) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppTextField(
+                    value = state.query,
+                    onValueChange = onQueryChange,
+                    label = "Nom de l'espace",
+                    modifier = Modifier.weight(1f),
                 )
-                SpacesTab.INVITED -> SpaceListContent(
-                    spaces = state.invited,
-                    emptyText = "Personne ne vous a encore invité dans un espace :(",
-                    onRetryClick = onRefreshClick,
-                    onSpaceClick = onSpaceClick,
-                )
+                TextButton(onClick = onSearchClick) { Text("Chercher") }
             }
         }
     }
 }
 
-@Composable
-private fun PublicTab(
-    state: SpacesState,
-    onQueryChange: (String) -> Unit,
+private fun LazyListScope.publicSpaces(
+    result: PublicSpaces,
     onSearchClick: () -> Unit,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
     onSpaceClick: (Space) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AppTextField(
-                value = state.query,
-                onValueChange = onQueryChange,
-                label = "Nom de l'espace",
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onSearchClick) { Text("Chercher") }
-        }
-        when (val result: PublicSpaces = state.publicSpaces) {
-            PublicSpaces.Loading -> CenteredLoader()
-            is PublicSpaces.Failed -> RetryError(result.error, onSearchClick)
-            is PublicSpaces.Loaded -> {
-                if (result.spaces.isEmpty()) {
-                    HintText("Aucun espace public trouvé.")
-                } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        items(result.spaces, key = { it.id }) { space: Space ->
-                            SpaceRow(space = space, onClick = { onSpaceClick(space) })
-                        }
-                        item(key = "load-more") {
-                            val loadMoreError: AuthError? = result.loadMoreError
-                            when {
-                                result.loadingMore -> CenteredLoader()
-                                loadMoreError != null -> RetryError(loadMoreError, onLoadMore)
-                                result.hasMore -> LaunchedEffect(result.spaces.size) { onLoadMore() }
-                            }
-                        }
-                    }
+    when (result) {
+        PublicSpaces.Loading -> item { CenteredLoader() }
+        is PublicSpaces.Failed -> item { RetryError(result.error, onSearchClick) }
+        is PublicSpaces.Loaded -> {
+            if (result.spaces.isEmpty()) {
+                item { HintText("Aucun espace public trouvé.") }
+                return
+            }
+            items(result.spaces, key = { it.id }) { space ->
+                SpaceRow(space = space, onClick = { onSpaceClick(space) })
+            }
+            item(key = "load-more") {
+                when {
+                    result.loadingMore -> CenteredLoader()
+                    result.loadMoreError != null -> RetryError(result.loadMoreError, onRetry)
+                    result.hasMore -> LaunchedEffect(result.nextOffset) { onLoadMore() }
                 }
             }
         }
     }
 }
 
-@Composable
-private fun SpaceListContent(
+private fun LazyListScope.spaceListContent(
     spaces: LoadState<List<Space>>,
     emptyText: String,
     onRetryClick: () -> Unit,
     onSpaceClick: (Space) -> Unit,
 ) {
     when (spaces) {
-        LoadState.Loading -> CenteredLoader()
-        is LoadState.Failed -> RetryError(spaces.error, onRetryClick)
+        LoadState.Loading -> item { CenteredLoader() }
+        is LoadState.Failed -> item { RetryError(spaces.error, onRetryClick) }
         is LoadState.Loaded -> {
             if (spaces.data.isEmpty()) {
-                HintText(emptyText)
-            } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    items(spaces.data, key = { it.id }) { space: Space ->
-                        SpaceRow(space = space, onClick = { onSpaceClick(space) })
-                    }
-                }
+                item { HintText(emptyText) }
+            }
+            items(spaces.data, key = { it.id }) { space ->
+                SpaceRow(space = space, onClick = { onSpaceClick(space) })
             }
         }
     }

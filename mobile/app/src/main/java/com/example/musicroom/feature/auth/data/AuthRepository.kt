@@ -44,7 +44,7 @@ class AuthRepository(
                 )
             )
         }
-        // Le serveur ferme toutes les sessions après un reset
+        // The server revokes all sessions after a password reset.
         if (res is AuthResult.Success) {
             sessionManager.clear()
         }
@@ -72,11 +72,12 @@ class AuthRepository(
 
 
     suspend fun logout() {
+        val key = sessionManager.credentials()?.first ?: return
         try {
             authenticatedApi.logout()
         } catch (e: IOException) {
         } finally {
-            sessionManager.clear()
+            sessionManager.clearIfCurrent(key)
         }
     }
 

@@ -6,12 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +27,10 @@ import androidx.compose.ui.unit.dp
 import com.example.musicroom.core.ui.AppTextField
 import com.example.musicroom.core.ui.ErrorBanner
 import com.example.musicroom.core.ui.PrimaryButton
+import com.example.musicroom.core.ui.ResultsList
 import com.example.musicroom.core.ui.ScreenHeader
+import com.example.musicroom.core.ui.guardedSearchClick
+import com.example.musicroom.core.ui.rememberResultClicks
 import com.example.musicroom.feature.auth.data.AuthError
 import com.example.musicroom.feature.auth.ui.toMessage
 import com.example.musicroom.feature.tracks.data.Track
@@ -46,88 +48,74 @@ fun SearchTracksScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        ScreenHeader(title = "Catalogue", onBackClick = onBackClick)
-        AppTextField(
-            value = state.query,
-            onValueChange = onQueryChange,
-            label = "Titre, artiste ou album",
-        )
-        PrimaryButton(
-            text = "Rechercher",
-            onClick = onSearchClick,
-            loading = state.result is SearchResult.FirstLoading,
-        )
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            when (val result: SearchResult = state.result) {
-                SearchResult.Idle,
-                SearchResult.FirstLoading -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
-
-                SearchResult.NoResult -> {
-                    HintText("Aucun morceau trouvé.")
-                }
-
-                is SearchResult.Failed -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ErrorBanner(message = result.error.toMessage())
-                        TextButton(onClick = onSearchClick) { Text("Réessayer") }
-                    }
-                }
-
-                is SearchResult.Loaded -> {
-                    TrackList(result = result, onLoadMore = onLoadMore, onTrackClick = onTrackClick)
+    val clicks = rememberResultClicks()
+    val search = guardedSearchClick(state.query, onSearchClick)
+    ResultsList(modifier, controls = {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            ScreenHeader(title = "Catalogue", onBackClick = onBackClick)
+            AppTextField(
+                value = state.query,
+                onValueChange = onQueryChange,
+                label = "Titre, artiste ou album",
+            )
+            PrimaryButton(
+                text = "Rechercher",
+                onClick = search,
+                loading = state.result is SearchResult.FirstLoading,
+            )
+        }
+    }) {
+        when (val result = state.result) {
+            SearchResult.Idle, SearchResult.FirstLoading -> item {
+                Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
             }
+            SearchResult.NoResult -> item { HintText("Aucun morceau trouvé.") }
+            is SearchResult.Failed -> item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ErrorBanner(message = result.error.toMessage())
+                    TextButton(onClick = { clicks.run(action = onSearchClick) }) { Text("Réessayer") }
+                }
+            }
+            is SearchResult.Loaded -> trackList(
+                result, onLoadMore,
+                onRetry = { clicks.run(action = onLoadMore) },
+                onTrackClick = { track -> clicks.run(track.id) { onTrackClick(track) } },
+            )
         }
     }
 }
 
-@Composable
-private fun TrackList(
+private fun LazyListScope.trackList(
     result: SearchResult.Loaded,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
     onTrackClick: (Track) -> Unit,
 ) {
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        items(result.tracks, key = { track: Track -> track.id }) { track: Track ->
-            TrackRow(track = track, onClick = { onTrackClick(track) })
-        }
-
-        item {
-            when (val loadMore: LoadMoreState = result.loadMore) {
-                LoadMoreState.Idle -> {
-                    if (result.hasMore) {
-                        LaunchedEffect(result.tracks.size) { onLoadMore() }
-                    }
+    items(result.tracks, key = { it.id }) { track ->
+        TrackRow(track = track, onClick = { onTrackClick(track) })
+    }
+    item {
+        when (val loadMore = result.loadMore) {
+            LoadMoreState.Idle -> {
+                if (result.hasMore) LaunchedEffect(result.nextOffset) { onLoadMore() }
+            }
+            LoadMoreState.LoadingOffset -> {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(28.dp))
                 }
-
-                LoadMoreState.LoadingOffset -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(28.dp))
-                    }
-                }
-
-                is LoadMoreState.OffsetFailed -> {
-                    Column(
-                        modifier = Modifier.padding(vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ErrorBanner(message = loadMore.error.toMessage())
-                        TextButton(onClick = onLoadMore) { Text("Réessayer") }
-                    }
+            }
+            is LoadMoreState.OffsetFailed -> {
+                Column(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ErrorBanner(message = loadMore.error.toMessage())
+                    TextButton(onClick = onRetry) { Text("Réessayer") }
                 }
             }
         }
@@ -183,7 +171,7 @@ private fun HintText(text: String) {
     }
 }
 
-// ── Previews (faites par l'IA)
+// ── Previews
 
 private val previewTracks: List<Track> = listOf(
     Track("1", "Night Owl", "Broke For Free", "Directionless EP", 197_000, null, "CC-BY 4.0", "Broke For Free"),
