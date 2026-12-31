@@ -81,8 +81,6 @@ fun PlaylistScreen(
     val items: List<PlaylistItem> = content?.items.orEmpty()
     val canEdit: Boolean = content?.canEdit == true
 
-    // The move being dragged. The list under the finger is always the last server order with this
-    // move applied on top, so live updates keep coming in during the drag.
     var drag: PlaylistMove? by remember { mutableStateOf(null) }
     val latestItems by rememberUpdatedState(items)
     val latestVersion by rememberUpdatedState(content?.playlist?.version ?: 0)
@@ -166,9 +164,6 @@ fun PlaylistScreen(
     }
 }
 
-// LazyColumn follows its first visible row by key: when another user sends that row far away, the
-// screen would jump with it. Stay at the same place in the list instead. Any other change shifts
-// the row by one place at most, and following it is then what we want.
 @Composable
 private fun KeepScrollPlace(listState: LazyListState, ids: List<String>, draggedId: String?) {
     val previousIds: Array<List<String>> = remember { arrayOf(ids) }
@@ -178,7 +173,6 @@ private fun KeepScrollPlace(listState: LazyListState, ids: List<String>, dragged
         val before: Int = previousIds[0].indexOf(firstId)
         val after: Int = ids.indexOf(firstId)
         previousIds[0] = ids
-        // The dragged row is handled by the reorderable list
         if (before < 0 || after < 0 || firstId == draggedId) return@SideEffect
         if (abs(after - before) > 1) {
             listState.requestScrollToItem(index, listState.firstVisibleItemScrollOffset)
@@ -186,7 +180,6 @@ private fun KeepScrollPlace(listState: LazyListState, ids: List<String>, dragged
     }
 }
 
-// Same entry `step` places lower (or higher when negative). null when it would leave the list.
 private fun List<PlaylistItem>.moveBy(entryId: String, step: Int, version: Int): PlaylistMove? {
     val target: Int = indexOfFirst { it.id == entryId } + step
     if (target !in indices) return null
@@ -198,7 +191,6 @@ private fun PlaylistState.contributorText(item: PlaylistItem): String? =
     when (val userId: String? = item.addedBy) {
         null -> "Ajouté par un compte supprimé"
         currentUserId -> "Ajouté par vous"
-        // Name still loading
         else -> usernames[userId]?.let { "Ajouté par $it" }
     }
 
@@ -293,7 +285,6 @@ private fun ReorderableCollectionItemScope.DragHandle(
                 onDragStarted = { onDragStarted() },
                 onDragStopped = onDragStopped,
             )
-            // Dragging is not possible with TalkBack: same moves as actions
             .semantics {
                 contentDescription = "Déplacer $title"
                 customActions = listOf(
@@ -313,8 +304,6 @@ private fun ReorderableCollectionItemScope.DragHandle(
         }
     }
 }
-
-// ── Previews
 
 private fun previewContent(role: SpaceRole, canAct: Boolean, titles: List<String>): PlaylistContent =
     PlaylistContent(

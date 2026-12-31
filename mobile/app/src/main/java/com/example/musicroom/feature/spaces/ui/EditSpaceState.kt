@@ -7,7 +7,6 @@ import com.example.musicroom.feature.spaces.data.SpaceVisibility
 import com.example.musicroom.feature.spaces.data.UpdateSpaceRequest
 
 data class EditSpaceState(
-    // The space when the form was opened: only what differs from it is sent
     val initial: Space,
     val name: String = initial.name,
     val description: String = initial.description.orEmpty(),
@@ -16,7 +15,6 @@ data class EditSpaceState(
     val submitting: Boolean = false,
     val nameError: String? = null,
     val error: AuthError? = null,
-    // Set when the server saved the changes: the screen then closes
     val saved: Space? = null,
 ) {
     val changes: UpdateSpaceRequest = UpdateSpaceRequest(

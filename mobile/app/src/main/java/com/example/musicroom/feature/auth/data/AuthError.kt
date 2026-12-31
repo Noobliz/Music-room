@@ -56,7 +56,6 @@ sealed interface AuthError {
 
     data object SpaceInvitationNotFound : AuthError
 
-    // Playlist: `current` is the state sent by the server with the 409
     data class PlaylistConflict(val current: Playlist) : AuthError
 
     data class TrackAlreadyInPlaylist(val current: Playlist) : AuthError

@@ -9,7 +9,6 @@ import kotlinx.serialization.json.Json
 import retrofit2.Response
 import java.io.IOException
 
-// Error body shared by all the routes: { error: { code, message } }
 internal fun decodeApiError(json: Json, raw: String, httpCode: Int): AuthError =
     json.decodeFromString<ErrorResponse>(raw).error.toAuthError(httpCode)
 
@@ -28,7 +27,6 @@ private fun parseError(response:  Response<*>, decodeError: (String, Int) -> Aut
 suspend fun <T> safeApiCall(
     json: Json,
     emptyBody: T? = null,
-    // For the routes whose error body has more fields than { error }
     decodeError: (raw: String, httpCode: Int) -> AuthError = { raw, code -> decodeApiError(json, raw, code) },
     call: suspend () ->  Response<T>,
 ): AuthResult<T> {

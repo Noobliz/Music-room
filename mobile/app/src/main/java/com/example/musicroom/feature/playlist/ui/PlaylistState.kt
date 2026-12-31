@@ -10,19 +10,14 @@ import com.example.musicroom.feature.spaces.data.Space
 data class PlaylistState(
     val content: LoadState<PlaylistContent> = LoadState.Loading,
     val currentUserId: String? = null,
-    // userId -> username, for "Ajouté par ..."
     val usernames: Map<String, String> = emptyMap(),
-    // Dropped by the user, not confirmed by the server yet
     val pendingMove: PlaylistMove? = null,
     val addingTrackIds: Set<String> = emptySet(),
     val removingEntryIds: Set<String> = emptySet(),
-    // Shown once in a snackbar
     val notice: AuthError? = null,
     val deleted: Boolean = false,
 )
 
-// The space and its tracks share one version counter on the server, but reach us separately:
-// each part keeps the version it was read at.
 data class PlaylistContent(
     val space: Space,
     val playlist: Playlist,

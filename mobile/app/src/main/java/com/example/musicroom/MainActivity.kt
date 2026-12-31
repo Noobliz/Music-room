@@ -145,7 +145,6 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxSize(),
                             containerColor = Color.Transparent,
-                            // Not deduced from a transparent container: it would stay black in dark mode
                             contentColor = MaterialTheme.colorScheme.onBackground,
                             contentWindowInsets = WindowInsets.safeDrawing,
                             bottomBar = {

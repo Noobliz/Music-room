@@ -69,19 +69,16 @@ class AudioPlayer(
         exoPlayer.addListener(listener)
     }
 
-    // A single track: nothing follows it
     fun play(track: Track) {
         queue = null
         start(track)
     }
 
-    // The tracks of a playlist, starting from `track`. sourceId identifies it for updateQueue().
     fun playFrom(sourceId: String, tracks: List<Track>, track: Track) {
         queue = PlaybackQueue(sourceId, tracks, track)
         start(track)
     }
 
-    // The playlist changed while it is played: the current track goes on, what follows is updated
     fun updateQueue(sourceId: String, tracks: List<Track>) {
         val current: PlaybackQueue = queue ?: return
         if (current.sourceId == sourceId) queue = current.withTracks(tracks)

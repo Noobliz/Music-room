@@ -31,7 +31,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
-// One instance per PlaylistRoute entry, shared with the "add tracks" screen opened from it.
 class PlaylistViewModel(
     private val playlistRepository: PlaylistRepository,
     private val spacesRepository: SpacesRepository,
@@ -99,8 +98,6 @@ class PlaylistViewModel(
         }
     }
 
-    // Every message is a full snapshot, so it is applied even after a gap. The gap still means
-    // that the other half (space or tracks) may have changed without us: reload both.
     private fun onVersioned(spaceId: String, version: Int, update: (PlaylistContent) -> PlaylistContent) {
         val known: PlaylistContent = content ?: return
         show(update(known))
@@ -124,7 +121,6 @@ class PlaylistViewModel(
         if (loadJob == null) load(spaceId)
     }
 
-    // Keeps the current list on screen while it reloads: only the first load shows the loader.
     fun load(spaceId: String) {
         loadJob?.cancel()
         versionDuringLoad = 0
@@ -140,7 +136,6 @@ class PlaylistViewModel(
                 else state = state.copy(content = LoadState.Failed(error))
                 return@launch
             }
-            // A live update may have been applied while the two requests were running
             val loaded: PlaylistContent = content?.withNewer(space.data)?.withNewer(playlist.data)
                 ?: PlaylistContent(space.data, playlist.data)
             show(loaded)
@@ -152,7 +147,6 @@ class PlaylistViewModel(
         }
     }
 
-    // The API only gives the id of the contributors
     private fun loadUsernames(newContent: PlaylistContent) {
         val owner = newContent.space.owner
         state = state.copy(usernames = state.usernames + (owner.id to owner.username))
@@ -164,7 +158,6 @@ class PlaylistViewModel(
                 when (val res = profileRepository.getProfile(userId)) {
                     is AuthResult.Success ->
                         state = state.copy(usernames = state.usernames + (userId to res.data.username))
-                    // Asked again with the next update of the playlist
                     is AuthResult.Failure -> requestedUserIds -= userId
                 }
             }
@@ -194,13 +187,11 @@ class PlaylistViewModel(
         }
     }
 
-    // One move at a time: the list shows the dropped place until the server gives the real order.
     fun moveTrack(move: PlaylistMove) {
         val current: PlaylistContent = content ?: return
         if (!current.canEdit || state.pendingMove != null) return
         val ids: Set<String> = current.items.map { it.id }.toSet()
         if (move.entryId !in ids || (move.afterId != null && move.afterId !in ids)) {
-            // Removed by someone else during the drag
             state = state.copy(notice = AuthError.PlaylistConflict(current.playlist))
             return
         }

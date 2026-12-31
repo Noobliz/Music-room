@@ -27,14 +27,12 @@ data object CreateSpaceRoute
 @Serializable
 data class SpaceDetailRoute(val spaceId: String)
 
-// Opened from SpaceDetailRoute only: it uses the ViewModel of that entry
 @Serializable
 data object EditSpaceRoute
 
 @Serializable
 data class PlaylistRoute(val spaceId: String)
 
-// Opened from PlaylistRoute only: it uses the ViewModel of that entry
 @Serializable
 data object AddTracksRoute
 

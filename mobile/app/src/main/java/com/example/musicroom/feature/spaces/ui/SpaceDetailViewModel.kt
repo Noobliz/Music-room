@@ -75,7 +75,6 @@ class SpaceDetailViewModel(
                     else -> state = state.copy(space = LoadState.Loaded(event.space))
                 }
             }
-            // The tracks are not shown here (see PlaylistViewModel)
             is RealtimeEvent.PlaylistUpdated -> Unit
             is RealtimeEvent.SpaceDeleted -> {
                 if (event.spaceId != id) return
@@ -145,7 +144,6 @@ class SpaceDetailViewModel(
         }
     }
 
-    // Saved from the edit screen: shown at once, even if the realtime message is late or lost
     fun onSpaceSaved(space: Space) {
         val known: Space = (state.space as? LoadState.Loaded)?.data ?: return
         if (space.version >= known.version) state = state.copy(space = LoadState.Loaded(space))

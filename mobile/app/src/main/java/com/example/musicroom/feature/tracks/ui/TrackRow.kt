@@ -17,7 +17,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.musicroom.feature.tracks.data.Track
 
-// One track in a list. Shared by the catalog and the playlists.
 @Composable
 internal fun TrackRow(
     track: Track,
@@ -43,7 +42,6 @@ internal fun TrackRow(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = if (highlighted) MaterialTheme.colorScheme.primary else Color.Unspecified,
-                // Variations of a piece often differ only by the end of the title
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )

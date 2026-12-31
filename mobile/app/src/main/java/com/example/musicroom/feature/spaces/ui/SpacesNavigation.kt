@@ -24,7 +24,6 @@ import com.example.musicroom.feature.spaces.data.Space
 import com.example.musicroom.feature.spaces.data.SpaceKind
 import com.example.musicroom.feature.spaces.data.SpaceRole
 
-// A playlist opens on its tracks, its details are one tap further. Events have no own screen yet.
 private fun Space.route(): Any =
     when (kind) {
         SpaceKind.PLAYLIST -> PlaylistRoute(id)
@@ -83,7 +82,6 @@ fun NavGraphBuilder.spacesDestinations(navController: NavController) {
         LaunchedEffect(route.spaceId) { vm.loadIfNeeded(route.spaceId) }
         LaunchedEffect(vm.state.deleted) {
             if (vm.state.deleted) backStackEntry.withResumed {
-                // Opened from the playlist: that screen has nothing left to show either
                 if (!navController.popBackStack<PlaylistRoute>(inclusive = true)) navController.navigateUp()
             }
         }
@@ -111,7 +109,6 @@ fun NavGraphBuilder.spacesDestinations(navController: NavController) {
         LaunchedEffect(space) {
             if (space is LoadState.Loaded) vm.startIfNeeded(space.data)
         }
-        // Nothing left to edit: the details screen explains it. A failed reload keeps the draft.
         val mustLeave: Boolean = detailVm.state.deleted || when (space) {
             LoadState.Loading -> false
             is LoadState.Failed -> vm.state == null || space.error == AuthError.SpaceNotFound

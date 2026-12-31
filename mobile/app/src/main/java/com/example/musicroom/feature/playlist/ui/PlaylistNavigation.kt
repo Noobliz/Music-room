@@ -46,7 +46,6 @@ fun NavGraphBuilder.playlistDestinations(navController: NavController) {
         val searchVm: SearchTracksViewModel = viewModel(factory = SearchTracksViewModel.Factory)
         LaunchedEffect(spaceId) { playlistVm.loadIfNeeded(spaceId) }
 
-        // Right to edit lost, playlist deleted or unreachable: the playlist screen explains it
         val content = playlistVm.state.content
         val mustLeave: Boolean = playlistVm.state.deleted || content is LoadState.Failed ||
             (content is LoadState.Loaded && !content.data.canEdit)

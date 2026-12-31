@@ -16,13 +16,11 @@ import com.example.musicroom.feature.auth.data.AuthError
 import com.example.musicroom.feature.spaces.data.SpaceAccessMode
 import com.example.musicroom.feature.spaces.data.SpaceVisibility
 
-// LOCATION_TIME needs a place and a time slot, which have no form yet
 val BASIC_ACCESS_MODES: List<SpaceAccessMode> = listOf(SpaceAccessMode.EVERYONE, SpaceAccessMode.INVITED_ONLY)
 
 fun AuthError?.nameMessage(): String? =
     (this as? AuthError.Validation)?.fields?.firstOrNull { it.field == "name" }?.message
 
-// Fields shared by the create and edit forms
 @Composable
 fun SpaceFormFields(
     name: String,
@@ -77,7 +75,6 @@ fun SpaceFormFields(
 private fun accessHint(visibility: SpaceVisibility, accessMode: SpaceAccessMode): String =
     when {
         accessMode == SpaceAccessMode.LOCATION_TIME -> "Il faut être sur place, pendant l'horaire prévu."
-        // Everyone who can open a private space is invited, whatever the mode
         visibility == SpaceVisibility.PRIVATE -> "Vous et les personnes invitées pouvez participer."
         accessMode == SpaceAccessMode.EVERYONE -> "Toute personne qui ouvre l'espace peut participer."
         else -> "Les autres peuvent ouvrir l'espace, sans participer."

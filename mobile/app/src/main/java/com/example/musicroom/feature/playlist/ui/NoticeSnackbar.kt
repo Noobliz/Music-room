@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import com.example.musicroom.feature.auth.data.AuthError
 import com.example.musicroom.feature.auth.ui.toMessage
 
-// Short message that goes away on its own: the list behind it is already up to date.
 @Composable
 internal fun NoticeSnackbar(notice: AuthError?, onShown: () -> Unit, modifier: Modifier = Modifier) {
     val hostState: SnackbarHostState = remember { SnackbarHostState() }

@@ -17,7 +17,6 @@ import com.example.musicroom.feature.tracks.data.Track
 import com.example.musicroom.feature.tracks.ui.SearchTracksScreen
 import com.example.musicroom.feature.tracks.ui.SearchTracksState
 
-// Catalog search, with the state of each track in the playlist instead of its duration.
 @Composable
 fun AddTracksScreen(
     playlistState: PlaylistState,

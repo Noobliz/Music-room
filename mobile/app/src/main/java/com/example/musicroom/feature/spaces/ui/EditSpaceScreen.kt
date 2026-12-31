@@ -50,7 +50,6 @@ fun EditSpaceScreen(
             ErrorBanner(message = error.toMessage())
         }
 
-        // An event limited to a place and a time slot can keep that mode, or leave it
         val hadVoteZone: Boolean = state.initial.accessMode == SpaceAccessMode.LOCATION_TIME
         SpaceFormFields(
             name = state.name,

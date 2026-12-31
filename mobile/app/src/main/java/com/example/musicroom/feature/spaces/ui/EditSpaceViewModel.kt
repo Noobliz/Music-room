@@ -20,11 +20,9 @@ import kotlinx.coroutines.launch
 class EditSpaceViewModel(
     private val repository: SpacesRepository,
 ) : ViewModel() {
-    // null until the space is known
     var state: EditSpaceState? by mutableStateOf(null)
         private set
 
-    // Later updates of the space do not touch what the user is typing
     fun startIfNeeded(space: Space) {
         if (state == null) state = EditSpaceState(initial = space)
     }
