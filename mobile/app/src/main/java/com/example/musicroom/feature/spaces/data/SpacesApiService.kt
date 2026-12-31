@@ -4,6 +4,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -34,6 +35,9 @@ interface SpacesApiService {
     @POST("spaces")
     suspend fun createSpace(@Body body: CreateSpaceRequest): Response<Space>
 
+
+    @PATCH("spaces/{id}")
+    suspend fun updateSpace(@Path("id") id: String, @Body body: UpdateSpaceRequest): Response<Space>
 
     @DELETE("spaces/{id}")
     suspend fun deleteSpace(@Path("id") id: String): Response<Unit>

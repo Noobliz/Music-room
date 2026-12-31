@@ -17,6 +17,14 @@ sealed interface PlayerState {
     data class Failed(val track: Track, val error: PlayerError) : PlayerState
 }
 
+val PlayerState.track: Track?
+    get() = when (this) {
+        PlayerState.Idle -> null
+        is PlayerState.Loading -> track
+        is PlayerState.Playing -> track
+        is PlayerState.Failed -> track
+    }
+
 sealed interface PlayerError {
     data class ApiError(val error: AuthError) : PlayerError
     data object ExoPlayerError : PlayerError

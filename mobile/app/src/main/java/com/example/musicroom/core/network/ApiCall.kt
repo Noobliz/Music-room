@@ -9,14 +9,16 @@ import kotlinx.serialization.json.Json
 import retrofit2.Response
 import java.io.IOException
 
-private fun parseError(response:  Response<*>, json: Json): AuthError {
+internal fun decodeApiError(json: Json, raw: String, httpCode: Int): AuthError =
+    json.decodeFromString<ErrorResponse>(raw).error.toAuthError(httpCode)
+
+private fun parseError(response:  Response<*>, decodeError: (String, Int) -> AuthError): AuthError {
     val raw: String? = response.errorBody()?.string()
     if (raw == null) {
         return (AuthError.Unknown(response.code()))
     }
     return try {
-        val res: ErrorResponse = json.decodeFromString<ErrorResponse>(raw)
-        res.error.toAuthError(response.code())
+        decodeError(raw, response.code())
     } catch (e: SerializationException) {
         AuthError.Unknown(response.code())
     }
@@ -25,6 +27,7 @@ private fun parseError(response:  Response<*>, json: Json): AuthError {
 suspend fun <T> safeApiCall(
     json: Json,
     emptyBody: T? = null,
+    decodeError: (raw: String, httpCode: Int) -> AuthError = { raw, code -> decodeApiError(json, raw, code) },
     call: suspend () ->  Response<T>,
 ): AuthResult<T> {
 
@@ -35,7 +38,7 @@ suspend fun <T> safeApiCall(
             if (data != null) {
                 AuthResult.Success(data)
             } else AuthResult.Failure(AuthError.Unknown(response.code()))
-        } else AuthResult.Failure(parseError(response, json))
+        } else AuthResult.Failure(parseError(response, decodeError))
     } catch (e: IOException) {
         AuthResult.Failure(AuthError.Network)
     } catch (e: SerializationException) {

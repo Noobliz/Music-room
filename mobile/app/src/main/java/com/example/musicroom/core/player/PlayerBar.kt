@@ -45,12 +45,7 @@ fun PlayerBar(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val track: Track = when (state) {
-        PlayerState.Idle -> return
-        is PlayerState.Loading -> state.track
-        is PlayerState.Playing -> state.track
-        is PlayerState.Failed -> state.track
-    }
+    val track: Track = state.track ?: return
 
     Surface(
         color = MaterialTheme.colorScheme.surface,

@@ -28,6 +28,15 @@ data object CreateSpaceRoute
 data class SpaceDetailRoute(val spaceId: String)
 
 @Serializable
+data object EditSpaceRoute
+
+@Serializable
+data class PlaylistRoute(val spaceId: String)
+
+@Serializable
+data object AddTracksRoute
+
+@Serializable
 data object LinkedAccountsRoute
 
 @Serializable

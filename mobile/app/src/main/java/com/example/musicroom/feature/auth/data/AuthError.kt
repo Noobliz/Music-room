@@ -1,5 +1,7 @@
 package com.example.musicroom.feature.auth.data
 
+import com.example.musicroom.feature.playlist.data.Playlist
+
 sealed interface AuthError {
     data object EmailNotVerified : AuthError
     data object InvalidOrExpiredLink : AuthError
@@ -53,5 +55,11 @@ sealed interface AuthError {
     data object AlreadyInvited : AuthError
 
     data object SpaceInvitationNotFound : AuthError
+
+    data class PlaylistConflict(val current: Playlist) : AuthError
+
+    data class TrackAlreadyInPlaylist(val current: Playlist) : AuthError
+
+    data object TrackNotFound : AuthError
 
 }

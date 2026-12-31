@@ -33,4 +33,7 @@ fun AuthError.toMessage(): String =
         AuthError.InviteeNotFriend -> "Vous ne pouvez inviter que vos amis."
         AuthError.AlreadyInvited -> "Cette personne est déjà invitée."
         AuthError.SpaceInvitationNotFound -> "Cette invitation n'existe plus. Actualisez la liste."
+        is AuthError.PlaylistConflict -> "Quelqu'un a modifié la playlist en même temps. Voici l'ordre à jour."
+        is AuthError.TrackAlreadyInPlaylist -> "Ce morceau est déjà dans la playlist."
+        AuthError.TrackNotFound -> "Ce morceau n'est plus dans le catalogue."
     }

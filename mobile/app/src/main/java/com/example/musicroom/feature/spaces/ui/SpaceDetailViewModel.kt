@@ -75,6 +75,7 @@ class SpaceDetailViewModel(
                     else -> state = state.copy(space = LoadState.Loaded(event.space))
                 }
             }
+            is RealtimeEvent.PlaylistUpdated -> Unit
             is RealtimeEvent.SpaceDeleted -> {
                 if (event.spaceId != id) return
                 loadJob?.cancel()
@@ -141,6 +142,11 @@ class SpaceDetailViewModel(
                 }
             }
         }
+    }
+
+    fun onSpaceSaved(space: Space) {
+        val known: Space = (state.space as? LoadState.Loaded)?.data ?: return
+        if (space.version >= known.version) state = state.copy(space = LoadState.Loaded(space))
     }
 
     fun openInviteDialog() {

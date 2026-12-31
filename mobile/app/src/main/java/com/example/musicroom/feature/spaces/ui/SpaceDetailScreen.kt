@@ -52,6 +52,7 @@ fun SpaceDetailScreen(
     onInviteFriend: (FriendUser) -> Unit,
     onCloseInviteDialog: () -> Unit,
     onRemoveInvitation: (String) -> Unit,
+    onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -72,6 +73,16 @@ fun SpaceDetailScreen(
             is LoadState.Failed -> item { RetryError(space.error, onRetryClick) }
             is LoadState.Loaded -> {
                 item { SpaceInfo(space.data) }
+                if (space.data.myRole == SpaceRole.OWNER) item {
+                    OutlinedButton(
+                        onClick = onEditClick,
+                        enabled = !state.deleting,
+                        shape = MaterialTheme.shapes.medium,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Modifier l'espace")
+                    }
+                }
                 val actionError: AuthError? = state.actionError
                 if (actionError != null) {
                     item { ErrorBanner(message = actionError.toMessage()) }
@@ -285,7 +296,7 @@ private fun SpaceDetailOwnerPreview() {
                 ),
             ),
             onRetryClick = {}, onInviteClick = {}, onInviteFriend = {}, onCloseInviteDialog = {},
-            onRemoveInvitation = {}, onDeleteClick = {}, onBackClick = {},
+            onRemoveInvitation = {}, onEditClick = {}, onDeleteClick = {}, onBackClick = {},
         )
     }
 }
@@ -297,7 +308,7 @@ private fun SpaceDetailNotFoundPreview() {
         SpaceDetailScreen(
             state = SpaceDetailState(space = LoadState.Failed(AuthError.SpaceNotFound)),
             onRetryClick = {}, onInviteClick = {}, onInviteFriend = {}, onCloseInviteDialog = {},
-            onRemoveInvitation = {}, onDeleteClick = {}, onBackClick = {},
+            onRemoveInvitation = {}, onEditClick = {}, onDeleteClick = {}, onBackClick = {},
         )
     }
 }
