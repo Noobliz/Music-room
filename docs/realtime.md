@@ -41,6 +41,7 @@ Every message has the same four fields:
 | `subscribed`           | `null`                                                                     | Answer to `subscribe`. `version` is the current version of the space                                                                   |
 | `space.updated`        | the space, same shape as `GET /spaces/:id` (with my `myRole` and `canAct`) | The owner changed the space, or my role in it changed (invited, invitation removed)                                                    |
 | `queue.updated`        | `{ "items": [...] }` with the same ordered items as `GET /spaces/:id/queue` | The ranked queue changed, including after a participant deleted their account |
+| `playlist.updated`     | `{ "items": [...] }` with the same ordered items as `GET /spaces/:id/playlist` | A track was added, moved or removed, including after a contributor deleted their account |
 | `space.deleted`        | `null`                                                                     | The owner deleted the space. The subscription ends                                                                                     |
 | `space.access_revoked` | `null`                                                                     | I can no longer open the space (made private, invitation removed, friendship removed). The subscription ends                           |
 | `error`                | `{ "code": "...", "message": "..." }`                                      | The last client message was rejected: `VALIDATION_ERROR` (malformed message), `SPACE_NOT_FOUND`, `INTERNAL_ERROR`. `version` is `null` |
@@ -49,13 +50,15 @@ Every message has the same four fields:
 
 The queue and its version come from the same committed snapshot. When several users vote at once, more than one notification can contain the same latest version.
 
+`playlist.updated` replaces the tracks of the playlist and is the same for every subscriber. A move to the same place or the removal of an absent track produces no update.
+
 ## Versions
 
 Each space has a `version` (also returned by the REST routes of the space) that increases with every change to its shared state. For an event of a space whose local copy has version `known`:
 
 - `version < known`: stale event, ignore it.
 - `version == known` or `version == known + 1`: apply it. `space.updated` carries the whole space and replaces the local copy.
-- `version > known + 1`: events were missed. Reload the space with REST, including `GET /spaces/:id/queue` for an open event queue. The queue response contains `{ version, items }`.
+- `version > known + 1`: events were missed. Reload the space with REST, including `GET /spaces/:id/queue` for an open event queue and `GET /spaces/:id/playlist` for an open playlist. Both responses contain `{ version, items }`.
 
 ## Keep-alive and reconnection
 
@@ -63,7 +66,7 @@ Each space has a `version` (also returned by the REST routes of the space) that 
 - At the same time the server checks the session. When the access token has expired or the user logged out, it closes the socket with code **`4401`** and reason `TOKEN_EXPIRED` or `TOKEN_INVALID`. Refresh the token with `/auth/refresh` and reconnect.
 - After any disconnection (network loss, `4401`, server restart):
   1. reconnect with a valid token;
-  2. reload each open space with `GET /spaces/:id` and each open event queue with `GET /spaces/:id/queue`;
+  2. reload each open space with `GET /spaces/:id`, each open event queue with `GET /spaces/:id/queue` and each open playlist with `GET /spaces/:id/playlist`;
   3. send `subscribe` again for each of them;
   4. if the `version` of `subscribed` is greater than the one loaded, reload once more.
 

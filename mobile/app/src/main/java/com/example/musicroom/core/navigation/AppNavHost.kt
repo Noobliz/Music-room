@@ -30,6 +30,7 @@ import com.example.musicroom.feature.friends.ui.UserProfileViewModel
 import com.example.musicroom.feature.friends.ui.UserSearchViewModel
 import com.example.musicroom.feature.friends.ui.friendsDestinations
 import com.example.musicroom.feature.home.ui.HomeScreen
+import com.example.musicroom.feature.playlist.ui.playlistDestinations
 import com.example.musicroom.feature.profile.ui.EditProfileViewModel
 import com.example.musicroom.feature.profile.ui.ProfileViewModel
 import com.example.musicroom.feature.profile.ui.profileDestinations
@@ -116,6 +117,7 @@ fun AppNavHost(
                 friendsDestinations(navController, friendsViewModel, userSearchViewModel, userProfileViewModel)
                 catalogDestination(navController, sessionOwner, onTrackClick = { audioPlayer.play(it) })
                 spacesDestinations(navController)
+                playlistDestinations(navController)
             }
         }
     }

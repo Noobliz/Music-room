@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -144,6 +145,8 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier
                                 .fillMaxSize(),
                             containerColor = Color.Transparent,
+                            // Not deduced from a transparent container: it would stay black in dark mode
+                            contentColor = MaterialTheme.colorScheme.onBackground,
                             contentWindowInsets = WindowInsets.safeDrawing,
                             bottomBar = {
                                 if (currentUser != null) {

@@ -38,6 +38,7 @@ class AudioPlayer(
     private var loadJob: Job? = null
     private var progressJob: Job? = null
     private var resumeAt: Long = 0
+    private var queue: PlaybackQueue? = null
 
     private val listener = object : Player.Listener {
 
@@ -46,6 +47,13 @@ class AudioPlayer(
             if (current !is PlayerState.Playing) return
             state = current.copy(position = exoPlayer.currentPosition, isPlaying = playingNow)
             if (playingNow) startProgressLoop() else progressJob?.cancel()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState != Player.STATE_ENDED || state !is PlayerState.Playing) return
+            val following: PlaybackQueue = queue?.next() ?: return
+            queue = following
+            start(following.current)
         }
 
         override fun onPlayerError(error: PlaybackException) {
@@ -61,9 +69,27 @@ class AudioPlayer(
         exoPlayer.addListener(listener)
     }
 
+    // A single track: nothing follows it
+    fun play(track: Track) {
+        queue = null
+        start(track)
+    }
+
+    // The tracks of a playlist, starting from `track`. sourceId identifies it for updateQueue().
+    fun playFrom(sourceId: String, tracks: List<Track>, track: Track) {
+        queue = PlaybackQueue(sourceId, tracks, track)
+        start(track)
+    }
+
+    // The playlist changed while it is played: the current track goes on, what follows is updated
+    fun updateQueue(sourceId: String, tracks: List<Track>) {
+        val current: PlaybackQueue = queue ?: return
+        if (current.sourceId == sourceId) queue = current.withTracks(tracks)
+    }
+
     // startAt : where to start, in ms. 0 (the default) for a new track; retry() passes resumeAt
     // so that a playback error does not make the NEXT track start in the middle.
-    fun play(track: Track, startAt: Long = 0) {
+    private fun start(track: Track, startAt: Long = 0) {
         if ((state as? PlayerState.Loading)?.track?.id == track.id) return
         loadJob?.cancel()
         exoPlayer.stop()
@@ -106,7 +132,7 @@ class AudioPlayer(
 
     fun retry() {
         val current = state
-        if (current is PlayerState.Failed) play(current.track, resumeAt)
+        if (current is PlayerState.Failed) start(current.track, resumeAt)
     }
 
     fun stop() {
@@ -115,6 +141,7 @@ class AudioPlayer(
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
         resumeAt = 0
+        queue = null
         state = PlayerState.Idle
     }
 

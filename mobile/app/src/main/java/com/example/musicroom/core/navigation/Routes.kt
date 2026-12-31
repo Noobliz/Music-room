@@ -28,6 +28,13 @@ data object CreateSpaceRoute
 data class SpaceDetailRoute(val spaceId: String)
 
 @Serializable
+data class PlaylistRoute(val spaceId: String)
+
+// Opened from PlaylistRoute only: it uses the ViewModel of that entry
+@Serializable
+data object AddTracksRoute
+
+@Serializable
 data object LinkedAccountsRoute
 
 @Serializable

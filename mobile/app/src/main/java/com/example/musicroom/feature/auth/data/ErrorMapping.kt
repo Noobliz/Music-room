@@ -28,5 +28,6 @@ fun ErrorBody.toAuthError(httpCode: Int): AuthError =
         "INVITEE_NOT_FRIEND" -> AuthError.InviteeNotFriend
         "ALREADY_INVITED" -> AuthError.AlreadyInvited
         "SPACE_INVITATION_NOT_FOUND" -> AuthError.SpaceInvitationNotFound
+        "TRACK_NOT_FOUND" -> AuthError.TrackNotFound
         else -> AuthError.Unknown(httpCode)
     }

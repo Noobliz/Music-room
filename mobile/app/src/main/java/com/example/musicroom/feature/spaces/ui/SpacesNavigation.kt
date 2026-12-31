@@ -11,9 +11,19 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.example.musicroom.core.navigation.CreateSpaceRoute
+import com.example.musicroom.core.navigation.PlaylistRoute
 import com.example.musicroom.core.navigation.SpaceDetailRoute
 import com.example.musicroom.core.navigation.SpacesRoute
 import com.example.musicroom.core.navigation.navigateFrom
+import com.example.musicroom.feature.spaces.data.Space
+import com.example.musicroom.feature.spaces.data.SpaceKind
+
+// A playlist opens on its tracks, its details are one tap further. Events have no own screen yet.
+private fun Space.route(): Any =
+    when (kind) {
+        SpaceKind.PLAYLIST -> PlaylistRoute(id)
+        SpaceKind.EVENT -> SpaceDetailRoute(id)
+    }
 
 // Each entry owns its ViewModel until it is popped or AppNavHost clears the session store.
 fun NavGraphBuilder.spacesDestinations(navController: NavController) {
@@ -33,7 +43,7 @@ fun NavGraphBuilder.spacesDestinations(navController: NavController) {
             },
             onSpaceClick = {
                 vm.refreshOnReturn()
-                navController.navigateFrom(entry, SpaceDetailRoute(it.id))
+                navController.navigateFrom(entry, it.route())
             },
             onBackClick = dropUnlessResumed { navController.navigateUp() },
         )
@@ -43,9 +53,9 @@ fun NavGraphBuilder.spacesDestinations(navController: NavController) {
         val created = vm.state.created
         LaunchedEffect(created) {
             if (created != null) entry.withResumed {
-                // [.., Spaces, CreateSpace] -> [.., Spaces, SpaceDetail]: back from the new space
+                // [.., Spaces, CreateSpace] -> [.., Spaces, new space]: back from the new space
                 // goes to the list, not to the form again
-                navController.navigate(SpaceDetailRoute(created.id)) {
+                navController.navigate(created.route()) {
                     popUpTo<CreateSpaceRoute> { inclusive = true }
                 }
             }
@@ -66,7 +76,10 @@ fun NavGraphBuilder.spacesDestinations(navController: NavController) {
         val vm: SpaceDetailViewModel = viewModel(factory = SpaceDetailViewModel.Factory)
         LaunchedEffect(route.spaceId) { vm.loadIfNeeded(route.spaceId) }
         LaunchedEffect(vm.state.deleted) {
-            if (vm.state.deleted) backStackEntry.withResumed { navController.navigateUp() }
+            if (vm.state.deleted) backStackEntry.withResumed {
+                // Opened from the playlist: that screen has nothing left to show either
+                if (!navController.popBackStack<PlaylistRoute>(inclusive = true)) navController.navigateUp()
+            }
         }
         SpaceDetailScreen(
             state = vm.state,

@@ -1,10 +1,8 @@
 package com.example.musicroom.feature.tracks.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,8 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.musicroom.core.ui.AppTextField
@@ -47,12 +43,14 @@ fun SearchTracksScreen(
     onTrackClick: (Track) -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String = "Catalogue",
+    trackTrailing: @Composable (track: Track, onClick: () -> Unit) -> Unit = { track, _ -> TrackDuration(track) },
 ) {
     val clicks = rememberResultClicks()
     val search = guardedSearchClick(state.query, onSearchClick)
     ResultsList(modifier, controls = {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            ScreenHeader(title = "Catalogue", onBackClick = onBackClick)
+            ScreenHeader(title = title, onBackClick = onBackClick)
             AppTextField(
                 value = state.query,
                 onValueChange = onQueryChange,
@@ -82,6 +80,7 @@ fun SearchTracksScreen(
                 result, onLoadMore,
                 onRetry = { clicks.run(action = onLoadMore) },
                 onTrackClick = { track -> clicks.run(track.id) { onTrackClick(track) } },
+                trackTrailing = trackTrailing,
             )
         }
     }
@@ -92,9 +91,11 @@ private fun LazyListScope.trackList(
     onLoadMore: () -> Unit,
     onRetry: () -> Unit,
     onTrackClick: (Track) -> Unit,
+    trackTrailing: @Composable (Track, () -> Unit) -> Unit,
 ) {
     items(result.tracks, key = { it.id }) { track ->
-        TrackRow(track = track, onClick = { onTrackClick(track) })
+        val onClick: () -> Unit = { onTrackClick(track) }
+        TrackRow(track = track, onClick = onClick) { trackTrailing(track, onClick) }
     }
     item {
         when (val loadMore = result.loadMore) {
@@ -119,43 +120,6 @@ private fun LazyListScope.trackList(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun TrackRow(track: Track, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(vertical = 6.dp),
-    ) {
-        TrackCover(coverUrl = track.coverUrl)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = track.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            val subtitle: String =
-                if (track.album != null) "${track.artist} · ${track.album}" else track.artist
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Text(
-            text = formatDuration(track.durationMs),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

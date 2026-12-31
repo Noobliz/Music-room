@@ -1,5 +1,7 @@
 package com.example.musicroom.core.realtime
 
+import com.example.musicroom.feature.playlist.data.Playlist
+import com.example.musicroom.feature.playlist.data.PlaylistItems
 import com.example.musicroom.feature.spaces.data.Space
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -37,6 +39,7 @@ data class RealtimeErrorData(
 sealed interface RealtimeEvent {
     data class SpaceDeleted(val spaceId: String, val version: Int) : RealtimeEvent
     data class SpaceUpdated(val space: Space, val version: Int): RealtimeEvent
+    data class PlaylistUpdated(val spaceId: String, val playlist: Playlist) : RealtimeEvent
     data class SpaceAccessRevoked(val spaceId: String, val version: Int) : RealtimeEvent
     data class Subscribed(val spaceId: String, val version: Int) : RealtimeEvent
     data class ServerError(val serverError: RealtimeErrorData, val spaceId: String?): RealtimeEvent
@@ -60,6 +63,12 @@ fun ServerMessage.toEvent(json: Json): RealtimeEvent? {
             else {
                 val space: Space = json.decodeFromJsonElement<Space>(data)
                 RealtimeEvent.SpaceUpdated(space, version)
+            }
+        "playlist.updated" ->
+            if (data == null || spaceId == null || version == null) null
+            else {
+                val items: PlaylistItems = json.decodeFromJsonElement<PlaylistItems>(data)
+                RealtimeEvent.PlaylistUpdated(spaceId, Playlist(version, items.items))
             }
         "error" ->
             if (data == null) null

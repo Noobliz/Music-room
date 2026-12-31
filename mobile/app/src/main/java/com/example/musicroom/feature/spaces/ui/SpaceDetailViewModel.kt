@@ -75,6 +75,8 @@ class SpaceDetailViewModel(
                     else -> state = state.copy(space = LoadState.Loaded(event.space))
                 }
             }
+            // The tracks are not shown here (see PlaylistViewModel)
+            is RealtimeEvent.PlaylistUpdated -> Unit
             is RealtimeEvent.SpaceDeleted -> {
                 if (event.spaceId != id) return
                 loadJob?.cancel()
