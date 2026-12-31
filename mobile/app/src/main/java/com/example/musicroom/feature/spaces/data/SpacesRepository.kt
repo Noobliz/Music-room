@@ -21,6 +21,9 @@ class SpacesRepository(
     suspend fun createSpace(request: CreateSpaceRequest): AuthResult<Space> =
         safeApiCall(json) { api.createSpace(request) }
 
+    suspend fun updateSpace(id: String, request: UpdateSpaceRequest): AuthResult<Space> =
+        safeApiCall(json) { api.updateSpace(id, request) }
+
     suspend fun deleteSpace(id: String): AuthResult<Unit> =
         safeApiCall(json, emptyBody = Unit) { api.deleteSpace(id) }
 
