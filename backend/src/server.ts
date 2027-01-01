@@ -5,13 +5,10 @@ import helmet from '@fastify/helmet';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
 import fastifyWebsocket from '@fastify/websocket';
-import {
-  jsonSchemaTransform,
-  serializerCompiler,
-  validatorCompiler,
-} from 'fastify-type-provider-zod';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 
 import { loggerOptions } from './lib/logger.js';
+import { documentRoute, openApiDocument } from './lib/openapi.js';
 import { actionLogPlugin } from './plugins/action-log.plugin.js';
 import { authenticatePlugin } from './plugins/authenticate.plugin.js';
 import { errorHandlerPlugin } from './plugins/error-handler.plugin.js';
@@ -49,55 +46,8 @@ export const buildServer = async (logOutput: LogOutput = {}) => {
   await server.register(errorHandlerPlugin);
 
   await server.register(fastifySwagger, {
-    openapi: {
-      info: {
-        title: 'Music Room API',
-        version: '0.1.0',
-        description:
-          'Every route can answer 429 RATE_LIMITED. The "Retry-After" header gives the number of seconds to wait.',
-      },
-      tags: [
-        { name: 'system', description: 'Service status' },
-        { name: 'track-vote', description: 'Event queues, track proposals and votes' },
-        {
-          name: 'playlist',
-          description: 'Collaborative playlists: ordered tracks edited together',
-        },
-        {
-          name: 'auth',
-          description: 'Email, password and Google authentication, linked login methods',
-        },
-        {
-          name: 'profiles',
-          description: 'User profiles, avatar and account deletion',
-        },
-        {
-          name: 'friends',
-          description: 'Friend requests, friends list and user search',
-        },
-        {
-          name: 'tracks',
-          description: 'Music catalog: search, track details and audio streaming',
-        },
-        {
-          name: 'spaces',
-          description:
-            'Events and playlists shared by Track Vote and Playlist Editor: visibility, access mode and invitations',
-        },
-        {
-          name: 'realtime',
-          description:
-            'WebSocket pushing the changes of the spaces I subscribe to. The whole protocol is in the description of GET /realtime',
-        },
-        { name: 'logs', description: 'Traces of the local actions of the app' },
-      ],
-      components: {
-        securitySchemes: {
-          bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
-        },
-      },
-    },
-    transform: jsonSchemaTransform,
+    openapi: openApiDocument,
+    transform: documentRoute,
   });
 
   await server.register(fastifySwaggerUi, {

@@ -19,17 +19,19 @@ const nowPlayingSchema = proposalSchema
   .describe('Track played on the device of the owner since startedAt');
 const playedSchema = nowPlayingSchema.extend({ endedAt: z.string().datetime() });
 
-export const queueSchema = z.object({
-  version: z.number().int().positive(),
-  nowPlaying: nowPlayingSchema.nullable(),
-  items: z.array(
-    proposalSchema.extend({
-      createdAt: z.string().datetime(),
-      voteCount: z.number().int().nonnegative(),
-      hasVoted: z.boolean(),
-    }),
-  ),
-});
+export const queueSchema = z
+  .object({
+    version: z.number().int().positive(),
+    nowPlaying: nowPlayingSchema.nullable(),
+    items: z.array(
+      proposalSchema.extend({
+        createdAt: z.string().datetime(),
+        voteCount: z.number().int().nonnegative(),
+        hasVoted: z.boolean().describe('Whether I voted for it'),
+      }),
+    ),
+  })
+  .describe('Track playing now and ranked queue');
 
 export const advanceBody = z
   .object({
@@ -48,12 +50,14 @@ export const historyQuery = z.object({
   offset: z.coerce.number().int().min(0).default(0),
 });
 
-export const historySchema = z.object({
-  items: z.array(playedSchema).describe('Most recently ended first'),
-  total: z.number().int().nonnegative(),
-  limit: z.number().int().positive(),
-  offset: z.number().int().nonnegative(),
-});
+export const historySchema = z
+  .object({
+    items: z.array(playedSchema).describe('Most recently ended first'),
+    total: z.number().int().nonnegative(),
+    limit: z.number().int().positive(),
+    offset: z.number().int().nonnegative(),
+  })
+  .describe('One page of the tracks already played');
 
 export type EventQueue = z.infer<typeof queueSchema>;
 export type EventHistory = z.infer<typeof historySchema>;

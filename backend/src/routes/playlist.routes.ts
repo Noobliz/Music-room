@@ -15,7 +15,7 @@ const EDITS_PER_MINUTE = 60;
 const secured = { tags: ['playlist'], security: [{ bearerAuth: [] }] };
 const readErrors = {
   400: errorResponseSchema.describe('VALIDATION_ERROR'),
-  401: errorResponseSchema.describe('Missing or invalid access token'),
+  401: errorResponseSchema.describe('TOKEN_MISSING, TOKEN_INVALID or TOKEN_EXPIRED'),
   404: errorResponseSchema.describe('SPACE_NOT_FOUND'),
 };
 const writeErrors = {

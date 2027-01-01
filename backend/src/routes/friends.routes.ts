@@ -29,7 +29,7 @@ export const friendRoutes: FastifyPluginAsyncZod = async (server) => {
         description: 'Accepted friends, sorted by username.',
         security: [{ bearerAuth: [] }],
         response: {
-          200: z.array(friendSchema),
+          200: z.array(friendSchema).describe('My friends'),
           401: unauthorizedSchema,
         },
       },
@@ -48,7 +48,7 @@ export const friendRoutes: FastifyPluginAsyncZod = async (server) => {
         security: [{ bearerAuth: [] }],
         querystring: userSearchQuerySchema,
         response: {
-          200: z.array(userSearchResultSchema),
+          200: z.array(userSearchResultSchema).describe('Users matching the search'),
           400: errorResponseSchema.describe('VALIDATION_ERROR'),
           401: unauthorizedSchema,
         },

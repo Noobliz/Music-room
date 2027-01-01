@@ -1,8 +1,9 @@
-import { type FastifyPluginAsyncZod, jsonSchemaTransform } from 'fastify-type-provider-zod';
+import { type FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import { appConfig } from '../config.js';
 import * as realtimeController from '../controllers/realtime.controller.js';
+import { documentRoute } from '../lib/openapi.js';
 import { errorResponseSchema } from '../schemas/error.schema.js';
 
 export const realtimeRoutes: FastifyPluginAsyncZod = async (server) => {
@@ -30,7 +31,7 @@ export const realtimeRoutes: FastifyPluginAsyncZod = async (server) => {
       },
       config: {
         swaggerTransform: (transform) =>
-          jsonSchemaTransform({ ...transform, schema: { ...transform.schema, hide: false } }),
+          documentRoute({ ...transform, schema: { ...transform.schema, hide: false } }),
       },
       onRequest: [server.authenticate],
       preHandler: realtimeController.checkConnectionLimit,

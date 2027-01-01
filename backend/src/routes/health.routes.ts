@@ -9,6 +9,7 @@ export const healthRoutes: FastifyPluginAsyncZod = async (server) => {
     {
       schema: {
         tags: ['system'],
+        summary: 'Check that the API is running',
         response: {
           200: healthResponseSchema,
         },

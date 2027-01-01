@@ -20,7 +20,7 @@ const PLAYBACK_CHANGES_PER_MINUTE = 30;
 const secured = { tags: ['track-vote'], security: [{ bearerAuth: [] }] };
 const readErrors = {
   400: errorResponseSchema.describe('VALIDATION_ERROR'),
-  401: errorResponseSchema.describe('Missing or invalid access token'),
+  401: errorResponseSchema.describe('TOKEN_MISSING, TOKEN_INVALID or TOKEN_EXPIRED'),
   404: errorResponseSchema.describe('SPACE_NOT_FOUND'),
 };
 const presenceRule =
@@ -111,7 +111,7 @@ export const trackVoteRoutes: FastifyPluginAsyncZod = async (server) => {
         body: proposeTrackBody,
         response: {
           ...writeErrors,
-          201: proposalCreated,
+          201: proposalCreated.describe('Track added to the queue'),
           404: errorResponseSchema.describe('SPACE_NOT_FOUND or TRACK_NOT_FOUND'),
           409: errorResponseSchema.describe('TRACK_ALREADY_QUEUED'),
         },
@@ -123,10 +123,10 @@ export const trackVoteRoutes: FastifyPluginAsyncZod = async (server) => {
     ...secured,
     params: proposalParams,
     body: voteBody,
-    description: `Adding and removing a vote are idempotent and share a limit of ${VOTES_PER_MINUTE} requests per minute per user across events. ${presenceRule}`,
+    description: `The body can be omitted when no position is needed. Adding and removing a vote are idempotent and share a limit of ${VOTES_PER_MINUTE} requests per minute per user across events. ${presenceRule}`,
     response: {
       ...writeErrors,
-      204: z.null(),
+      204: z.null().describe('Vote saved, or already in the requested state'),
       404: errorResponseSchema.describe('SPACE_NOT_FOUND or PROPOSAL_NOT_FOUND'),
       409: errorResponseSchema.describe('PROPOSAL_NOT_QUEUED'),
     },

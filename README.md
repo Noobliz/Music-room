@@ -80,7 +80,7 @@ If no `.env` file exists, `make` creates one automatically with the defaults abo
 | Command | Description |
 |---|---|
 | `make env sync` | Sync `.env` into Supabase and Bruno configs |
-| `make doc` | Open the API documentation (Swagger UI) in the browser |
+| `make doc` | Open the API documentation (Swagger UI) in the browser. The API must be running |
 
 ### Equivalent manual commands
 
@@ -109,6 +109,15 @@ Expected response:
   "status": "ok"
 }
 ```
+
+### Read the documentation
+
+| Document | Content |
+|---|---|
+| `make doc`, or `/docs` on the API | REST contract: inputs, outputs, authentication, mobile headers, quotas and errors. JSON version on `/docs/json` |
+| [docs/realtime.md](docs/realtime.md) | WebSocket messages, versions, limits and reconnection |
+| [docs/logs.md](docs/logs.md) | Action logs and mobile headers |
+| [docs/security.md](docs/security.md) | Protections in place, their limits and possible improvements |
 
 ### Read the action logs
 
