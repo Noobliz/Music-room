@@ -1,4 +1,4 @@
-import { type FastifyRequest } from 'fastify';
+import { type FastifyInstance, type FastifyRequest, type preHandlerHookHandler } from 'fastify';
 import { type RawData, type WebSocket } from 'ws';
 
 import { AppError } from '../errors/app-error.js';
@@ -8,6 +8,9 @@ import { type ClientMessage, clientMessageSchema } from '../schemas/realtime.sch
 import * as realtimeService from '../services/realtime.service.js';
 
 export const HEARTBEAT_INTERVAL_MS = 30_000;
+export const MAX_PENDING_BYTES = 1024 * 1024;
+
+type MessageQuota = Awaited<ReturnType<ReturnType<FastifyInstance['createRateLimit']>>>;
 
 const parseMessage = (raw: RawData): ClientMessage | undefined => {
   try {
@@ -29,21 +32,39 @@ const handleMessage = async (
   }
 };
 
-export const openConnection = (socket: WebSocket, request: FastifyRequest) => {
+export const checkConnectionLimit: preHandlerHookHandler = (request, _reply, done) => {
+  realtimeService.ensureCanConnect(request.auth.userId);
+  done();
+};
+
+export const openConnection = (
+  socket: WebSocket,
+  request: FastifyRequest,
+  countMessage: () => Promise<MessageQuota>,
+) => {
   const openedAt = performance.now();
   logAction(request, { action: 'realtime.connect', result: 'success', durationMs: 0 });
 
   const connection = realtimeService.connect({
     auth: request.auth,
     send: (message) => {
-      if (socket.readyState === socket.OPEN) {
-        socket.send(JSON.stringify(message));
+      if (socket.readyState !== socket.OPEN) return;
+      if (socket.bufferedAmount > MAX_PENDING_BYTES) {
+        request.log.warn(
+          { pendingBytes: socket.bufferedAmount },
+          'Realtime client too slow, disconnected',
+        );
+        socket.terminate();
+        return;
       }
+      socket.send(JSON.stringify(message));
     },
     close: (code, reason) => socket.close(code, reason),
   });
 
-  socket.on('message', (raw) => {
+  let pending = Promise.resolve();
+
+  const receive = async (raw: RawData): Promise<void> => {
     const receivedAt = performance.now();
     const message = parseMessage(raw);
     const trace = (errorCode?: ErrorCode) =>
@@ -54,6 +75,13 @@ export const openConnection = (socket: WebSocket, request: FastifyRequest) => {
         errorCode,
         spaceId: message?.spaceId,
       });
+    const quota = await countMessage();
+    if (socket.readyState !== socket.OPEN) return;
+    if (!quota.isAllowed && quota.isExceeded) {
+      trace('RATE_LIMITED');
+      connection.close(realtimeService.RATE_LIMITED_CLOSE_CODE, 'RATE_LIMITED');
+      return;
+    }
     if (!message) {
       trace('VALIDATION_ERROR');
       connection.send({
@@ -67,20 +95,28 @@ export const openConnection = (socket: WebSocket, request: FastifyRequest) => {
       });
       return;
     }
-    handleMessage(connection, message).then(
-      () => trace(),
-      (error: unknown) => {
-        if (!(error instanceof AppError)) {
-          request.log.error({ err: error }, 'Realtime message failed');
-        }
-        const data =
-          error instanceof AppError
-            ? { code: error.code, message: error.message }
-            : { code: 'INTERNAL_ERROR' as const, message: 'Internal server error' };
-        trace(data.code);
-        connection.send({ type: 'error', spaceId: message.spaceId, version: null, data });
-      },
-    );
+    pending = pending
+      .then(() => handleMessage(connection, message))
+      .then(
+        () => trace(),
+        (error: unknown) => {
+          if (!(error instanceof AppError)) {
+            request.log.error({ err: error }, 'Realtime message failed');
+          }
+          const data =
+            error instanceof AppError
+              ? { code: error.code, message: error.message }
+              : { code: 'INTERNAL_ERROR' as const, message: 'Internal server error' };
+          trace(data.code);
+          connection.send({ type: 'error', spaceId: message.spaceId, version: null, data });
+        },
+      );
+  };
+
+  socket.on('message', (raw) => {
+    receive(raw).catch((error: unknown) => {
+      request.log.error({ err: error }, 'Realtime message failed');
+    });
   });
 
   let alive = true;

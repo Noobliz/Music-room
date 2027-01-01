@@ -1,5 +1,7 @@
 import { type FastifyBaseLogger } from 'fastify';
+import { appConfig } from '../config.js';
 import { db, type DbTransaction } from '../db/client.js';
+import { AppError } from '../errors/app-error.js';
 import { isSessionActive } from '../models/session.model.js';
 import { findSpaceMembers } from '../models/space.model.js';
 import { type ServerMessage } from '../schemas/realtime.schema.js';
@@ -7,6 +9,7 @@ import { requireLockedSpace, resolveAccess, type SpaceAccess } from './space-acc
 import { type AuthContext } from './token.service.js';
 
 export const UNAUTHORIZED_CLOSE_CODE = 4401;
+export const RATE_LIMITED_CLOSE_CODE = 4429;
 
 export type RealtimeConnection = {
   auth: AuthContext;
@@ -16,6 +19,17 @@ export type RealtimeConnection = {
 
 const connections = new Map<RealtimeConnection, Set<string>>();
 const subscriptions = new Map<string, Map<RealtimeConnection, SpaceAccess>>();
+
+export const ensureCanConnect = (userId: string): void => {
+  const opened = [...connections.keys()].filter(({ auth }) => auth.userId === userId).length;
+  if (opened >= appConfig.realtime.maxConnectionsPerUser) {
+    throw new AppError(
+      429,
+      'TOO_MANY_CONNECTIONS',
+      'Too many realtime connections are open for this account',
+    );
+  }
+};
 
 export const connect = (connection: RealtimeConnection): RealtimeConnection => {
   connections.set(connection, new Set());
@@ -44,6 +58,16 @@ export const subscribe = async (connection: RealtimeConnection, spaceId: string)
     const spaceIds = connections.get(connection);
     if (!spaceIds) {
       return;
+    }
+    if (
+      !spaceIds.has(spaceId) &&
+      spaceIds.size >= appConfig.realtime.maxSubscriptionsPerConnection
+    ) {
+      throw new AppError(
+        429,
+        'TOO_MANY_SUBSCRIPTIONS',
+        'Too many subscriptions on this connection, unsubscribe from a space first',
+      );
     }
     spaceIds.add(spaceId);
     const subscribers = subscriptions.get(spaceId) ?? new Map<RealtimeConnection, SpaceAccess>();

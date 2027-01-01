@@ -1,10 +1,16 @@
 import { type FastifyPluginAsyncZod, jsonSchemaTransform } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
+import { appConfig } from '../config.js';
 import * as realtimeController from '../controllers/realtime.controller.js';
 import { errorResponseSchema } from '../schemas/error.schema.js';
 
 export const realtimeRoutes: FastifyPluginAsyncZod = async (server) => {
+  const countMessage = server.createRateLimit({
+    max: appConfig.realtime.messagesPerMinute,
+    timeWindow: '1 minute',
+  });
+
   server.get(
     '/',
     {
@@ -19,6 +25,7 @@ export const realtimeRoutes: FastifyPluginAsyncZod = async (server) => {
           101: z.null().describe('Switching Protocols: the WebSocket is open'),
           401: errorResponseSchema.describe('TOKEN_MISSING, TOKEN_INVALID or TOKEN_EXPIRED'),
           404: z.null().describe('The request has no "Upgrade: websocket" header'),
+          429: errorResponseSchema.describe('TOO_MANY_CONNECTIONS or RATE_LIMITED'),
         },
       },
       config: {
@@ -26,7 +33,9 @@ export const realtimeRoutes: FastifyPluginAsyncZod = async (server) => {
           jsonSchemaTransform({ ...transform, schema: { ...transform.schema, hide: false } }),
       },
       onRequest: [server.authenticate],
+      preHandler: realtimeController.checkConnectionLimit,
     },
-    realtimeController.openConnection,
+    (socket, request) =>
+      realtimeController.openConnection(socket, request, () => countMessage(request)),
   );
 };
