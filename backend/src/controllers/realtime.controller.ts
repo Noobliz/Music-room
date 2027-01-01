@@ -2,6 +2,8 @@ import { type FastifyRequest } from 'fastify';
 import { type RawData, type WebSocket } from 'ws';
 
 import { AppError } from '../errors/app-error.js';
+import { type ErrorCode } from '../errors/error-codes.js';
+import { logAction } from '../plugins/action-log.plugin.js';
 import { type ClientMessage, clientMessageSchema } from '../schemas/realtime.schema.js';
 import * as realtimeService from '../services/realtime.service.js';
 
@@ -28,6 +30,9 @@ const handleMessage = async (
 };
 
 export const openConnection = (socket: WebSocket, request: FastifyRequest) => {
+  const openedAt = performance.now();
+  logAction(request, { action: 'realtime.connect', result: 'success', durationMs: 0 });
+
   const connection = realtimeService.connect({
     auth: request.auth,
     send: (message) => {
@@ -39,8 +44,18 @@ export const openConnection = (socket: WebSocket, request: FastifyRequest) => {
   });
 
   socket.on('message', (raw) => {
+    const receivedAt = performance.now();
     const message = parseMessage(raw);
+    const trace = (errorCode?: ErrorCode) =>
+      logAction(request, {
+        action: `realtime.${message?.type ?? 'invalid_message'}`,
+        result: errorCode === 'INTERNAL_ERROR' ? 'error' : errorCode ? 'refused' : 'success',
+        durationMs: performance.now() - receivedAt,
+        errorCode,
+        spaceId: message?.spaceId,
+      });
     if (!message) {
+      trace('VALIDATION_ERROR');
       connection.send({
         type: 'error',
         spaceId: null,
@@ -52,20 +67,20 @@ export const openConnection = (socket: WebSocket, request: FastifyRequest) => {
       });
       return;
     }
-    handleMessage(connection, message).catch((error: unknown) => {
-      if (!(error instanceof AppError)) {
-        request.log.error({ err: error }, 'Realtime message failed');
-      }
-      connection.send({
-        type: 'error',
-        spaceId: message.spaceId,
-        version: null,
-        data:
+    handleMessage(connection, message).then(
+      () => trace(),
+      (error: unknown) => {
+        if (!(error instanceof AppError)) {
+          request.log.error({ err: error }, 'Realtime message failed');
+        }
+        const data =
           error instanceof AppError
             ? { code: error.code, message: error.message }
-            : { code: 'INTERNAL_ERROR', message: 'Internal server error' },
-      });
-    });
+            : { code: 'INTERNAL_ERROR' as const, message: 'Internal server error' };
+        trace(data.code);
+        connection.send({ type: 'error', spaceId: message.spaceId, version: null, data });
+      },
+    );
   });
 
   let alive = true;
@@ -87,5 +102,10 @@ export const openConnection = (socket: WebSocket, request: FastifyRequest) => {
   socket.on('close', () => {
     clearInterval(heartbeat);
     realtimeService.disconnect(connection);
+    logAction(request, {
+      action: 'realtime.disconnect',
+      result: 'success',
+      durationMs: performance.now() - openedAt,
+    });
   });
 };

@@ -1,0 +1,30 @@
+meta {
+  name: Record a local pause
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/logs/actions
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{accessToken}}
+  X-Client-Platform: android
+  X-Client-Device: Google Pixel 8
+  X-App-Version: 1.0
+}
+
+body:json {
+  {
+    "type": "playback.pause"
+  }
+}
+
+tests {
+  test("returns HTTP 204", () => {
+    expect(res.status).to.equal(204);
+  });
+}

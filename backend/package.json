@@ -39,6 +39,7 @@
     "fastify-type-provider-zod": "^4.0.2",
     "jose": "^6.2.12",
     "music-metadata": "^12.4.0",
+    "pino-roll": "^4.0.0",
     "postgres": "^3.4.5",
     "zod": "^3.24.1"
   },
