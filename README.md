@@ -107,6 +107,10 @@ Expected response:
 }
 ```
 
+### Read the action logs
+
+The API writes one JSON line per user action to the terminal and to `backend/logs/`. Fields, privacy rules, retention and the `POST /logs/actions` contract are in [docs/logs.md](docs/logs.md).
+
 ### Run the Track Vote scenario in Bruno
 
 With the local backend running, open `backend/bruno` as a collection and select the `local` environment. Enable **Developer Mode** for the collection so the scenario can open its WebSocket. Right-click **track-vote-scenario** and run the entire folder in order.

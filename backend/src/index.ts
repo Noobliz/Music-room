@@ -1,9 +1,11 @@
 import { appConfig } from './config.js';
 import { checkDatabaseConnection, closeDatabaseConnection } from './db/client.js';
+import { logTransport, prepareLogDirectory } from './lib/logger.js';
 import { buildServer } from './server.js';
 
 const main = async () => {
-  const server = await buildServer();
+  await prepareLogDirectory();
+  const server = await buildServer({ transport: logTransport });
 
   try {
     await checkDatabaseConnection();
