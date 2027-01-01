@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import helmet from '@fastify/helmet';
 import fastifySwagger from '@fastify/swagger';
 import fastifySwaggerUi from '@fastify/swagger-ui';
 import fastifyWebsocket from '@fastify/websocket';
@@ -10,6 +11,7 @@ import {
 
 import { authenticatePlugin } from './plugins/authenticate.plugin.js';
 import { errorHandlerPlugin } from './plugins/error-handler.plugin.js';
+import { rateLimitPlugin } from './plugins/rate-limit.plugin.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { friendRoutes } from './routes/friends.routes.js';
 import { healthRoutes } from './routes/health.routes.js';
@@ -28,11 +30,18 @@ export const buildServer = async () => {
   server.setValidatorCompiler(validatorCompiler);
   server.setSerializerCompiler(serializerCompiler);
 
+  await server.register(helmet, { contentSecurityPolicy: false });
+  await server.register(authenticatePlugin);
+  await server.register(rateLimitPlugin);
+  await server.register(errorHandlerPlugin);
+
   await server.register(fastifySwagger, {
     openapi: {
       info: {
         title: 'Music Room API',
         version: '0.1.0',
+        description:
+          'Every route can answer 429 RATE_LIMITED. The "Retry-After" header gives the number of seconds to wait.',
       },
       tags: [
         { name: 'system', description: 'Service status' },
@@ -81,8 +90,6 @@ export const buildServer = async () => {
     routePrefix: '/docs',
   });
 
-  await server.register(errorHandlerPlugin);
-  await server.register(authenticatePlugin);
   await server.register(fastifyWebsocket, { options: { maxPayload: 4096 } });
 
   await server.register(healthRoutes);

@@ -9,6 +9,7 @@ const portSchema = z.coerce.number().int().min(1).max(65535);
 const envSchema = z.object({
   API_HOST: z.string().min(1).default('0.0.0.0'),
   API_PORT: portSchema.default(3000),
+  API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(300),
   POSTGRES_HOST: z.string().min(1),
   POSTGRES_PORT: portSchema,
   POSTGRES_DB: z.string().min(1),
@@ -42,6 +43,7 @@ export const appConfig = {
   api: {
     host: parsedEnv.data.API_HOST,
     port: parsedEnv.data.API_PORT,
+    rateLimitPerMinute: parsedEnv.data.API_RATE_LIMIT_PER_MINUTE,
   },
   database: {
     url: parsedEnv.data.DATABASE_URL,

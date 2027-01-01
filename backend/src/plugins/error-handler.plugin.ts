@@ -11,6 +11,8 @@ const CLIENT_ERROR_CODES: Partial<Record<number, ErrorCode>> = {
   415: 'UNSUPPORTED_MEDIA_TYPE',
 };
 
+const DEFAULT_RETRY_AFTER_SECONDS = 60;
+
 const isFastifyClientError = (error: unknown): error is FastifyError & { statusCode: number } =>
   error instanceof Error &&
   'statusCode' in error &&
@@ -36,6 +38,9 @@ export const errorHandlerPlugin = fp(
       }
 
       if (error instanceof AppError) {
+        if (error.statusCode === 429 && !reply.hasHeader('retry-after')) {
+          reply.header('retry-after', DEFAULT_RETRY_AFTER_SECONDS);
+        }
         const body: ErrorResponse = { error: { code: error.code, message: error.message } };
         return reply.status(error.statusCode).send({ ...error.extra, ...body });
       }
@@ -53,12 +58,12 @@ export const errorHandlerPlugin = fp(
       return reply.status(500).send(body);
     });
 
-    server.setNotFoundHandler((request, reply) => {
+    server.setNotFoundHandler({ preHandler: server.rateLimit() }, (request, reply) => {
       const body: ErrorResponse = {
         error: { code: 'NOT_FOUND', message: `Route ${request.method} ${request.url} not found` },
       };
       return reply.status(404).send(body);
     });
   },
-  { name: 'error-handler' },
+  { name: 'error-handler', dependencies: ['rate-limit'] },
 );

@@ -1,8 +1,6 @@
-import rateLimit from '@fastify/rate-limit';
 import { type FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import * as controller from '../controllers/track-vote.controller.js';
-import { AppError } from '../errors/app-error.js';
 import { errorResponseSchema } from '../schemas/error.schema.js';
 import { spaceIdParamsSchema, type SpaceIdParams } from '../schemas/space.schema.js';
 import {
@@ -38,13 +36,6 @@ const writeErrors = {
 
 export const trackVoteRoutes: FastifyPluginAsyncZod = async (server) => {
   server.addHook('onRequest', server.authenticate);
-  await server.register(rateLimit, {
-    global: false,
-    timeWindow: '1 minute',
-    keyGenerator: (request) => request.auth.userId,
-    errorResponseBuilder: () =>
-      new AppError(429, 'RATE_LIMITED', 'Too many requests, try again later'),
-  });
   const limitProposals = server.rateLimit<{
     Params: SpaceIdParams;
     Body: z.infer<typeof proposeTrackBody>;
@@ -88,7 +79,8 @@ export const trackVoteRoutes: FastifyPluginAsyncZod = async (server) => {
   server.post(
     '/:id/playback/next',
     {
-      preHandler: limitPlayback,
+      config: { rateLimit: false },
+      onRequest: limitPlayback,
       schema: {
         ...secured,
         summary: 'Start the event or move to the next track',
@@ -109,7 +101,8 @@ export const trackVoteRoutes: FastifyPluginAsyncZod = async (server) => {
   server.post(
     '/:id/proposals',
     {
-      preHandler: limitProposals,
+      config: { rateLimit: false },
+      onRequest: limitProposals,
       schema: {
         ...secured,
         summary: 'Propose a catalog track',
@@ -140,13 +133,18 @@ export const trackVoteRoutes: FastifyPluginAsyncZod = async (server) => {
   };
   server.put(
     '/:id/proposals/:proposalId/vote',
-    { preHandler: limitVotes, schema: { ...voteSchema, summary: 'Vote for a queued proposal' } },
+    {
+      config: { rateLimit: false },
+      onRequest: limitVotes,
+      schema: { ...voteSchema, summary: 'Vote for a queued proposal' },
+    },
     controller.vote,
   );
   server.delete(
     '/:id/proposals/:proposalId/vote',
     {
-      preHandler: limitVotes,
+      config: { rateLimit: false },
+      onRequest: limitVotes,
       schema: { ...voteSchema, summary: 'Remove my vote from a queued proposal' },
     },
     controller.removeVote,
