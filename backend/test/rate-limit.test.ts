@@ -26,8 +26,6 @@ describe('rate limits', () => {
   });
 
   const as = (user: string) => ({ authorization: `Bearer ${user}` });
-
-  // Invalid requests are enough: they count, and never reach the database or Supabase.
   const exhaust = async (request: InjectOptions, max: number, statusCode = 400) => {
     for (let i = 0; i < max; i += 1) {
       expect((await server.inject(request)).statusCode).toBe(statusCode);
