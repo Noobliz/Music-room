@@ -174,7 +174,7 @@ export const spaceRoutes: FastifyPluginAsyncZod = async (server) => {
         security: [{ bearerAuth: [] }],
         params: spaceIdParamsSchema,
         response: {
-          200: z.array(spaceInvitationSchema),
+          200: z.array(spaceInvitationSchema).describe('Users invited to the space'),
           400: errorResponseSchema.describe('VALIDATION_ERROR'),
           401: unauthorizedSchema,
           403: notOwnerSchema,

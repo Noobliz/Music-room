@@ -23,10 +23,12 @@ export const friendRequestSchema = z
   })
   .describe('Pending friend request');
 
-export const friendRequestsSchema = z.object({
-  received: z.array(friendRequestSchema).describe('Requests waiting for my answer'),
-  sent: z.array(friendRequestSchema).describe('Requests waiting for the other user'),
-});
+export const friendRequestsSchema = z
+  .object({
+    received: z.array(friendRequestSchema).describe('Requests waiting for my answer'),
+    sent: z.array(friendRequestSchema).describe('Requests waiting for the other user'),
+  })
+  .describe('Pending friend requests, in both directions');
 
 export const userSearchResultSchema = friendUserSchema
   .extend({

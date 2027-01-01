@@ -66,10 +66,12 @@ export const authUserSchema = z
   })
   .describe('Authenticated user');
 
-export const authResponseSchema = z.object({
-  user: authUserSchema,
-  session: sessionSchema,
-});
+export const authResponseSchema = z
+  .object({
+    user: authUserSchema,
+    session: sessionSchema,
+  })
+  .describe('Authenticated user and session tokens');
 
 export const oauthProviderParamsSchema = z.object({
   provider: z.enum(['google']).describe('Social identity provider'),
@@ -105,9 +107,11 @@ export const identitySchema = z
   })
   .describe('Login method linked to the account');
 
-export const identitiesResponseSchema = z.object({
-  identities: z.array(identitySchema),
-});
+export const identitiesResponseSchema = z
+  .object({
+    identities: z.array(identitySchema),
+  })
+  .describe('Login methods of the account');
 
 export const signupResponseSchema = z
   .object({
