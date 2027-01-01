@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const LOCAL_ACTION_TYPES = [
+  'navigation.open',
   'playback.pause',
   'playback.resume',
   'playback.seek',
@@ -23,6 +24,11 @@ export const clientHeadersSchema = z.object({
 export const localActionSchema = z
   .object({
     type: z.enum(LOCAL_ACTION_TYPES),
+    screen: z
+      .string()
+      .regex(/^[A-Za-z]{1,40}$/, 'Must be 1 to 40 letters')
+      .optional()
+      .describe('Screen opened, such as "SpaceDetail"'),
     trackId: z.string().uuid().optional().describe('Track concerned, if any'),
   })
   .strict();

@@ -17,7 +17,7 @@ The API writes one JSON line per user action, whether it arrives by REST, by Web
 | `durationMs` | Processing time. For `realtime.disconnect`, how long the connection lasted. `null` when aborted |
 | `userId` | User of the session, `null` if there is none yet (login, sign-up, refused token) |
 | `platform`, `device`, `appVersion` | From the client headers, `null` if missing or invalid |
-| `spaceId`, `trackId` | Space of a subscription, track of a local action |
+| `spaceId`, `trackId`, `screen` | Space of a subscription, track or screen of a local action |
 
 ## Client headers
 
@@ -45,10 +45,23 @@ X-App-Version: 1.0
 { "type": "playback.pause", "trackId": "<uuid>" }
 ```
 
-- `type`: `playback.pause`, `playback.resume`, `playback.seek` or `playback.stop`. To add one, extend `LOCAL_ACTION_TYPES` in `backend/src/schemas/log.schema.ts`.
-- `trackId` is optional. Any other field is refused: the user comes from the session and the time from the server.
+- `type`: `navigation.open`, `playback.pause`, `playback.resume`, `playback.seek` or `playback.stop`. To add one, extend `LOCAL_ACTION_TYPES` in `backend/src/schemas/log.schema.ts`.
+- `trackId` and `screen` (1 to 40 letters, without arguments) are optional. Any other field is refused: the user comes from the session and the time from the server.
 - One action per request, 1 KiB at most, 60 requests per minute per user. This quota is separate from the general one.
 - Answers: `204`, `400 VALIDATION_ERROR`, `401`, `413 PAYLOAD_TOO_LARGE`, `429 RATE_LIMITED` with `Retry-After`.
+
+### What the Android app sends
+
+| Gesture | `type` | Extra field |
+| --- | --- | --- |
+| A screen is opened, or shown again with Back | `navigation.open` | `screen`, such as `SpaceDetail` |
+| Pause, resume | `playback.pause`, `playback.resume` | `trackId` |
+| Move inside the track, once the finger is lifted | `playback.seek` | `trackId` |
+| Close the player | `playback.stop` | `trackId` |
+
+Starting a track, retrying, searching, voting or logging out are not sent: their REST route already logs them. Screens shown before login are not logged, because the route needs a session.
+
+Sending never blocks the app. Actions wait in a memory queue of 50 and leave one at a time; a failed one is dropped, not retried.
 
 ## What is never logged
 

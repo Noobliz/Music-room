@@ -35,12 +35,14 @@ fun AppNavHost(
     userProfileViewModel: UserProfileViewModel,
     searchTracksViewModel: SearchTracksViewModel,
     audioPlayer: AudioPlayer,
+    onScreenOpened: (String) -> Unit,
     onLogoutClick: () -> Unit,
     onChangeAvatarClick: () -> Unit,
     onLinkGoogleClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val navController = rememberNavController()
+    ReportOpenedScreens(navController, onScreenOpened)
     NavHost(
         navController = navController,
         startDestination = HomeRoute,

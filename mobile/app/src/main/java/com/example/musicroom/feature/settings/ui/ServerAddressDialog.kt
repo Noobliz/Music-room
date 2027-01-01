@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
+import com.example.musicroom.BuildConfig
 import com.example.musicroom.core.ui.AppTextField
 
 // Fenêtre pour changer l'adresse du back-end (exigence du sujet : configurable pour les tests)
@@ -21,6 +22,7 @@ fun ServerAddressDialog(
     onReset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val expectedScheme: String = if (BuildConfig.DEBUG) "http:// ou https://" else "https://"
     var input: String by rememberSaveable { mutableStateOf(currentUrl) }
 
     AlertDialog(
@@ -30,8 +32,8 @@ fun ServerAddressDialog(
             AppTextField(
                 value = input,
                 onValueChange = { input = it },
-                label = "ex. http://192.168.1.20:3000/",
-                errorMessage = if (isInvalid) "Adresse invalide (http:// ou https:// attendu)" else null,
+                label = if (BuildConfig.DEBUG) "ex. http://192.168.1.20:3000/" else "ex. https://api.exemple.fr/",
+                errorMessage = if (isInvalid) "Adresse invalide ($expectedScheme attendu)" else null,
                 keyboardType = KeyboardType.Uri,
             )
         },

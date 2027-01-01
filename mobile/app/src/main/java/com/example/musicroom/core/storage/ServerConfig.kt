@@ -18,15 +18,18 @@ class ServerConfig(context: Context) {
     //    Adresse qui va etre utilisee par l'app, celle choisie ou sinon celle du env
     // httpurl est le type url d'Okgttp, il vérifie que c'est une vraie URL http ou https.
     val baseUrl: HttpUrl
-        get() = prefs.getString(KEY_BASE_URL, null)?.toHttpUrlOrNull()
+        get() = prefs.getString(KEY_BASE_URL, null)?.let { parse(it) }
             ?: BuildConfig.API_BASE_URL.toHttpUrl()
 
     //    enregistre l'adresse ou renvoie false si invalide
     fun save(input: String): Boolean {
-        val url: HttpUrl = input.trim().toHttpUrlOrNull() ?: return false
+        val url: HttpUrl = parse(input.trim()) ?: return false
         prefs.edit().putString(KEY_BASE_URL, url.toString()).apply()
         return true
     }
+
+    private fun parse(url: String): HttpUrl? =
+        url.toHttpUrlOrNull()?.takeIf { it.isHttps || BuildConfig.DEBUG }
 
     fun reset() {
         prefs.edit().remove(KEY_BASE_URL).apply()

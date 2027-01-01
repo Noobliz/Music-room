@@ -149,6 +149,13 @@ describe('action logs', () => {
     });
   });
 
+  it('logs the screen opened, without accepting its arguments', async () => {
+    const open = (screen: string) => pause({ payload: { type: 'navigation.open', screen } });
+    expect((await open('SpaceDetail')).statusCode).toBe(204);
+    expect(await findLog({ action: 'navigation.open' })).toMatchObject({ screen: 'SpaceDetail' });
+    expect((await open('SpaceDetail/48.856613')).statusCode).toBe(400);
+  });
+
   it('accepts only known, small and identified local actions', async () => {
     const { authorization } = headers;
     expect((await pause({ headers: client })).statusCode).toBe(401);
