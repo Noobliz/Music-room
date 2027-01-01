@@ -45,6 +45,8 @@ enable_manual_linking = true
 [auth.rate_limit]
 email_sent = 100
 token_verifications = 100
+sign_in_sign_ups = 100
+token_refresh = 1000
 
 [auth.email]
 enable_signup = true

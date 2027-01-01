@@ -21,10 +21,16 @@ import {
 } from '../schemas/auth.schema.js';
 import { errorResponseSchema } from '../schemas/error.schema.js';
 
+const LOGINS_PER_MINUTE = 20;
+const SIGNUPS_PER_MINUTE = 10;
+const RECOVERIES_PER_MINUTE = 10;
+const REFRESHES_PER_MINUTE = 30;
+
 export const authRoutes: FastifyPluginAsyncZod = async (server) => {
   server.post(
     '/signup',
     {
+      config: { rateLimit: { max: SIGNUPS_PER_MINUTE } },
       schema: {
         tags: ['auth'],
         summary: 'Create an account',
@@ -63,6 +69,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (server) => {
   server.post(
     '/email/verify',
     {
+      config: { rateLimit: { max: RECOVERIES_PER_MINUTE } },
       schema: {
         tags: ['auth'],
         summary: 'Confirm the email address',
@@ -84,6 +91,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (server) => {
   server.post(
     '/email/resend',
     {
+      config: { rateLimit: { max: RECOVERIES_PER_MINUTE } },
       schema: {
         tags: ['auth'],
         summary: 'Resend the confirmation email',
@@ -103,6 +111,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (server) => {
   server.post(
     '/password/forgot',
     {
+      config: { rateLimit: { max: RECOVERIES_PER_MINUTE } },
       schema: {
         tags: ['auth'],
         summary: 'Request a password reset email',
@@ -122,6 +131,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (server) => {
   server.post(
     '/password/reset',
     {
+      config: { rateLimit: { max: RECOVERIES_PER_MINUTE } },
       schema: {
         tags: ['auth'],
         summary: 'Set a new password',
@@ -143,6 +153,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (server) => {
   server.post(
     '/login',
     {
+      config: { rateLimit: { max: LOGINS_PER_MINUTE } },
       schema: {
         tags: ['auth'],
         summary: 'Log in with email and password',
@@ -162,6 +173,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (server) => {
   server.post(
     '/refresh',
     {
+      config: { rateLimit: { max: REFRESHES_PER_MINUTE } },
       schema: {
         tags: ['auth'],
         summary: 'Renew the session',
@@ -218,6 +230,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (server) => {
   server.post(
     '/oauth/:provider',
     {
+      config: { rateLimit: { max: LOGINS_PER_MINUTE } },
       schema: {
         tags: ['auth'],
         summary: 'Log in with a social account',

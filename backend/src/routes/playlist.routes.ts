@@ -1,8 +1,5 @@
-import rateLimit from '@fastify/rate-limit';
 import { type FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { type z } from 'zod';
 import * as controller from '../controllers/playlist.controller.js';
-import { AppError } from '../errors/app-error.js';
 import { errorResponseSchema } from '../schemas/error.schema.js';
 import {
   addEntryBody,
@@ -12,7 +9,7 @@ import {
   playlistSchema,
   removeEntryQuery,
 } from '../schemas/playlist.schema.js';
-import { spaceIdParamsSchema, type SpaceIdParams } from '../schemas/space.schema.js';
+import { spaceIdParamsSchema } from '../schemas/space.schema.js';
 
 const EDITS_PER_MINUTE = 60;
 const secured = { tags: ['playlist'], security: [{ bearerAuth: [] }] };
@@ -29,44 +26,12 @@ const writeErrors = {
 };
 const concurrency = `Every edit sends the version last seen by the client and returns the new state. Edits of different tracks made from the same version are all applied. A version newer than the server, a move of a track that someone else moved after that version, or a reference to a removed track gives 409 with the current playlist. Subscribers receive playlist.updated. Up to ${EDITS_PER_MINUTE} edits per minute per user across playlists.`;
 
-export const playlistRoutes: FastifyPluginAsyncZod = async (server) => {
-  server.addHook('onRequest', server.authenticate);
-  await server.register(rateLimit, {
-    global: false,
-    max: EDITS_PER_MINUTE,
-    timeWindow: '1 minute',
-    keyGenerator: (request) => request.auth.userId,
-    errorResponseBuilder: () =>
-      new AppError(429, 'RATE_LIMITED', 'Too many requests, try again later'),
-  });
-  const limitAdds = server.rateLimit<{
-    Params: SpaceIdParams;
-    Body: z.infer<typeof addEntryBody>;
-  }>();
-  const limitMoves = server.rateLimit<{
-    Params: z.infer<typeof entryParams>;
-    Body: z.infer<typeof moveEntryBody>;
-  }>();
-  const limitRemovals = server.rateLimit<{
-    Params: z.infer<typeof entryParams>;
-    Querystring: z.infer<typeof removeEntryQuery>;
-  }>();
-  server.get(
-    '/:id/playlist',
-    {
-      schema: {
-        ...secured,
-        summary: 'Read the tracks of the playlist in order',
-        params: spaceIdParamsSchema,
-        response: { ...readErrors, 200: playlistSchema },
-      },
-    },
-    controller.getPlaylist,
-  );
+const editRoutes: FastifyPluginAsyncZod = async (server) => {
+  server.addHook('onRequest', server.rateLimit({ max: EDITS_PER_MINUTE }));
   server.post(
     '/:id/playlist/tracks',
     {
-      preHandler: limitAdds,
+      config: { rateLimit: false },
       schema: {
         ...secured,
         summary: 'Add a catalog track to the playlist',
@@ -85,7 +50,7 @@ export const playlistRoutes: FastifyPluginAsyncZod = async (server) => {
   server.post(
     '/:id/playlist/tracks/:entryId/move',
     {
-      preHandler: limitMoves,
+      config: { rateLimit: false },
       schema: {
         ...secured,
         summary: 'Place a track of the playlist after another one',
@@ -104,7 +69,7 @@ export const playlistRoutes: FastifyPluginAsyncZod = async (server) => {
   server.delete(
     '/:id/playlist/tracks/:entryId',
     {
-      preHandler: limitRemovals,
+      config: { rateLimit: false },
       schema: {
         ...secured,
         summary: 'Remove a track from the playlist',
@@ -116,4 +81,21 @@ export const playlistRoutes: FastifyPluginAsyncZod = async (server) => {
     },
     controller.removeTrack,
   );
+};
+
+export const playlistRoutes: FastifyPluginAsyncZod = async (server) => {
+  server.addHook('onRequest', server.authenticate);
+  server.get(
+    '/:id/playlist',
+    {
+      schema: {
+        ...secured,
+        summary: 'Read the tracks of the playlist in order',
+        params: spaceIdParamsSchema,
+        response: { ...readErrors, 200: playlistSchema },
+      },
+    },
+    controller.getPlaylist,
+  );
+  await server.register(editRoutes);
 };
