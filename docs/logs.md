@@ -13,7 +13,7 @@ The API writes one JSON line per user action, whether it arrives by REST, by Web
 | `action` | `POST /spaces/:id/proposals` (route, without its values), `realtime.connect`, `realtime.subscribe`, `realtime.unsubscribe`, `realtime.invalid_message`, `realtime.disconnect`, or a local action |
 | `result` | `success`, `refused` (4xx), `error` (5xx), or `aborted` when the client left before the answer (the action may still have been applied) |
 | `statusCode` | HTTP status, REST only |
-| `errorCode` | API error code, WebSocket only |
+| `errorCode` | API error code, WebSocket messages only. A refused connection appears as `GET /realtime` with its `statusCode` |
 | `durationMs` | Processing time. For `realtime.disconnect`, how long the connection lasted. `null` when aborted |
 | `userId` | User of the session, `null` if there is none yet (login, sign-up, refused token) |
 | `platform`, `device`, `appVersion` | From the client headers, `null` if missing or invalid |

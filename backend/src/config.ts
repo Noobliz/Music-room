@@ -10,6 +10,9 @@ const envSchema = z.object({
   API_HOST: z.string().min(1).default('0.0.0.0'),
   API_PORT: portSchema.default(3000),
   API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).default(300),
+  API_REALTIME_MAX_CONNECTIONS_PER_USER: z.coerce.number().int().min(1).default(10),
+  API_REALTIME_MAX_SUBSCRIPTIONS_PER_CONNECTION: z.coerce.number().int().min(1).default(50),
+  API_REALTIME_MESSAGES_PER_MINUTE: z.coerce.number().int().min(1).default(120),
   POSTGRES_HOST: z.string().min(1),
   POSTGRES_PORT: portSchema,
   POSTGRES_DB: z.string().min(1),
@@ -44,6 +47,11 @@ export const appConfig = {
     host: parsedEnv.data.API_HOST,
     port: parsedEnv.data.API_PORT,
     rateLimitPerMinute: parsedEnv.data.API_RATE_LIMIT_PER_MINUTE,
+  },
+  realtime: {
+    maxConnectionsPerUser: parsedEnv.data.API_REALTIME_MAX_CONNECTIONS_PER_USER,
+    maxSubscriptionsPerConnection: parsedEnv.data.API_REALTIME_MAX_SUBSCRIPTIONS_PER_CONNECTION,
+    messagesPerMinute: parsedEnv.data.API_REALTIME_MESSAGES_PER_MINUTE,
   },
   database: {
     url: parsedEnv.data.DATABASE_URL,
