@@ -17,6 +17,7 @@ type ActionTrace = {
   statusCode?: number;
   errorCode?: ErrorCode;
   spaceId?: string;
+  screen?: string;
   trackId?: string;
 };
 
@@ -54,6 +55,7 @@ export const actionLogPlugin = fp(
       const { localAction } = request;
       logAction(request, {
         action: localAction?.type ?? routeAction(request),
+        screen: localAction?.screen,
         trackId: localAction?.trackId,
         result: resultOf(reply.statusCode),
         statusCode: reply.statusCode,

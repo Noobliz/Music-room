@@ -22,6 +22,7 @@ object ApiClient {
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .addInterceptor(BaseUrlInterceptor(serverConfig))
+            .addInterceptor(ClientInfoInterceptor())
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
             .build()

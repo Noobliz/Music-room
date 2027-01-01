@@ -128,6 +128,15 @@ tasks.matching { it.name == "preDebugBuild" }.configureEach {
     dependsOn(reverseLocalSupabasePort)
 }
 
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    val releaseApiUrl: String = apiBaseUrl
+    doFirst {
+        require(releaseApiUrl.startsWith("https://")) {
+            "MOBILE_API_BASE_URL doit être en https:// pour une version release (actuel : $releaseApiUrl)."
+        }
+    }
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

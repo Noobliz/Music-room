@@ -1,6 +1,8 @@
 package com.example.musicroom
 
 import android.app.Application
+import com.example.musicroom.core.logging.ActionLogger
+import com.example.musicroom.core.logging.LogsApiService
 import com.example.musicroom.core.network.ApiClient
 import com.example.musicroom.core.player.AudioPlayer
 import com.example.musicroom.core.realtime.RealtimeClient
@@ -60,6 +62,11 @@ class MusicRoomApp: Application() {
 
     val realtimeClient: RealtimeClient by lazy {
         RealtimeClient(authedClient, serverConfig, ApiClient.json) }
+
+    val actionLogger: ActionLogger by lazy {
+        ActionLogger(authedRetrofit.create(LogsApiService::class.java), sessionManager)
+    }
+
     val authRepository: AuthRepository by lazy {
         AuthRepository(ApiClient.authApi, authenticatedApi, ApiClient.json, sessionManager)
     }

@@ -47,11 +47,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
+import com.example.musicroom.core.logging.ActionLogger
+import com.example.musicroom.core.logging.LocalActionType
 import com.example.musicroom.core.navigation.AppNavHost
 import com.example.musicroom.core.ui.Snowfall
 import com.example.musicroom.feature.friends.ui.FriendsViewModel
 import com.example.musicroom.core.player.AudioPlayer
 import com.example.musicroom.core.player.PlayerBar
+import com.example.musicroom.core.player.PlayerState
 import com.example.musicroom.core.realtime.RealtimeClient
 import com.example.musicroom.core.realtime.RealtimeEvent
 import com.example.musicroom.feature.tracks.ui.SearchTracksViewModel
@@ -93,10 +96,18 @@ class MainActivity : ComponentActivity() {
 
     private val audioPlayer: AudioPlayer by lazy { (application as MusicRoomApp).audioPlayer }
 
+    private val actionLogger: ActionLogger by lazy { (application as MusicRoomApp).actionLogger }
+
     private val realtimeClient: RealtimeClient by lazy { (application as MusicRoomApp).realtimeClient }
 
     private val serverSettingsViewModel: ServerSettingsViewModel by viewModels { ServerSettingsViewModel.Factory }
     private val googleCredentialProvider: GoogleCredentialProvider = GoogleCredentialProvider()
+
+    private fun logPlayPause() {
+        val playing: PlayerState.Playing = audioPlayer.state as? PlayerState.Playing ?: return
+        val type = if (playing.isPlaying) LocalActionType.PAUSE else LocalActionType.RESUME
+        actionLogger.playback(type, playing)
+    }
 
     private fun onAvatarPicked(uri: Uri) {
         lifecycleScope.launch {
@@ -153,10 +164,19 @@ class MainActivity : ComponentActivity() {
                                 if (currentUser != null) {
                                     PlayerBar(
                                         state = audioPlayer.state,
-                                        onTogglePlayPause = { audioPlayer.togglePlayPause() },
-                                        onSeek = { audioPlayer.seekTo(it) },
+                                        onTogglePlayPause = {
+                                            logPlayPause()
+                                            audioPlayer.togglePlayPause()
+                                        },
+                                        onSeek = {
+                                            actionLogger.playback(LocalActionType.SEEK, audioPlayer.state)
+                                            audioPlayer.seekTo(it)
+                                        },
                                         onRetry = { audioPlayer.retry() },
-                                        onClose = { audioPlayer.stop() },
+                                        onClose = {
+                                            actionLogger.playback(LocalActionType.STOP, audioPlayer.state)
+                                            audioPlayer.stop()
+                                        },
                                     )
                                 }
                             },
@@ -241,6 +261,7 @@ class MainActivity : ComponentActivity() {
                                     userProfileViewModel = userProfileViewModel,
                                     searchTracksViewModel = searchTracksViewModel,
                                     audioPlayer = audioPlayer,
+                                    onScreenOpened = { actionLogger.openScreen(it) },
                                     onLogoutClick = { mainViewModel.logout() },
                                     onChangeAvatarClick = {
                                         pickAvatar.launch(
